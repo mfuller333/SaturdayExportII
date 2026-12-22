@@ -1,24 +1,51 @@
 using System.Net;
 using Microsoft.AspNetCore.DataProtection;
 
+if (args is ["mcp"])
+{
+    // Protocol messages only on stdout. Do not start the browser server.
+    await MemoryMcp.RunAsync(new Store("console.sqlite"));
+    return;
+}
 bool testing = args is ["test"];
-if (testing) await Checks.Run();
+if (testing)
+{
+    await Checks.Run();
+    AgentChecks.Run();
+    await MemoryMcpChecks.RunAsync();
+}
+
+if (args is ["sensitivity"])
+{
+    await Sensitivity.Run();
+    return;
+}
 
 if (!testing && args.Length > 0)
 {
     if (args[0] is not ("saturday" or "today" or "unknown" or "both")
-        || args.Skip(1).Any(a => a is not ("--approve" or "--trace")))
+        || args.Skip(1).Any(a => a is not ("--approve" or "--trace" or "--fixed")))
     {
-        Console.Error.WriteLine("Use saturday|today|unknown|both [--trace] [--approve], test, or no arguments for the UI.");
+        Console.Error.WriteLine("Use saturday|today|unknown|both [--trace] [--approve] [--fixed], test, sensitivity, mcp, or no arguments for the UI.");
         Environment.ExitCode = 2;
         return;
     }
     try
     {
         var report = await new Store("console.sqlite").Run(
-            args[0], args.Contains("--approve"), args.Contains("--trace"));
+            args[0], args.Contains("--approve"), args.Contains("--trace"),
+            fixedChecks: args.Contains("--fixed"));
         foreach (var item in report.Evidence)
+        {
             Console.WriteLine($"{item.Agent,-12} Thread {item.ThreadId,3}   {item.Detail}");
+            if (args.Contains("--trace") && item.Trace is { } route)
+            {
+                Console.WriteLine($"    Goal: {route.Goal}");
+                foreach (var step in route.Steps)
+                    Console.WriteLine($"    {step.Tool} — {step.Reason}  {step.Observation}");
+                Console.WriteLine($"    Stop: {route.StopReason}");
+            }
+        }
         if (args.Contains("--trace"))
             Console.WriteLine($"Overlap {report.Overlap:F1} ms including simulated I/O");
         Console.WriteLine($"Vector-only: {report.Ranking.FirstOrDefault()?.Lesson.Name ?? "none"}");

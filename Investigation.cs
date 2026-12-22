@@ -4,6 +4,9 @@ public record Facts(int Minutes, int Baseline, int? WaitSeconds, int? Blocker,
     long? Reads, long NormalReads, bool? ChangedPlan, bool? StatsBeforeLoad,
     double X = 1, double Y = 0)
 {
+    public int? ScheduledStart { get; init; } = 300;
+    public int? ActualStart { get; init; } = 300;
+
     public static Facts For(string scenario)
     {
         var saturday = new Facts(84, 54, 4, null, 18_000_000, 1_200_000, true, true);
@@ -27,7 +30,10 @@ public record Facts(int Minutes, int Baseline, int? WaitSeconds, int? Blocker,
 
 public record Lesson(string Name, double X, double Y, string Advice, int Revision);
 public record Match(Lesson Lesson, double Score);
-public record Finding(string Agent, int ThreadId, double StartMs, double EndMs, string Detail);
+public record Finding(string Agent, int ThreadId, double StartMs, double EndMs, string Detail)
+{
+    public AgentTrace? Trace { get; init; }
+}
 public record Report(long Id, string Scenario, Facts Facts, Finding[] Evidence,
     Match[] Ranking, string Choice, string Advice)
 {
@@ -46,12 +52,15 @@ public static class Investigation
         return (f.X * lesson.X + f.Y * lesson.Y) / length;
     }
 
-    public static async Task<Report> Run(string scenario, Facts f, Lesson[] approved, bool trace)
+    public static async Task<Report> Run(string scenario, Facts f, Lesson[] approved, bool trace,
+        int waitThresholdSeconds = 300, bool fixedChecks = false)
     {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(waitThresholdSeconds);
         // Dedicated workers make the five managed thread IDs visible in the lesson.
         using var gate = new Barrier(5);
         var clock = Stopwatch.StartNew();
-        Task<(T Value, Finding Log)> Agent<T>(string name, Func<T> check, Func<T, string> explain)
+        Task<(T Value, Finding Log)> Agent<T>(string name, Func<T> baseline,
+            Func<AgentTrace, T> result, Func<T, string> explain)
         {
             return Task.Factory.StartNew(() =>
             {
@@ -59,31 +68,37 @@ public static class Investigation
                     throw new TimeoutException("Workers could not start together.");
                 double start = clock.Elapsed.TotalMilliseconds;
                 if (trace) Thread.Sleep(100); // Simulated I/O, never used as a benchmark.
-                T value = check();
+                var path = fixedChecks ? null : Investigators.Run(name, f, approved,
+                    waitThresholdSeconds: waitThresholdSeconds);
+                T value = path is null ? baseline() : result(path);
                 var log = new Finding(name, Environment.CurrentManagedThreadId,
-                    start, clock.Elapsed.TotalMilliseconds, explain(value));
+                    start, clock.Elapsed.TotalMilliseconds, explain(value)) { Trace = path };
                 return (value, log);
             }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         }
 
         var timing = Agent("Timing", () => f.Minutes - f.Baseline,
+            path => path.Delay ?? throw new InvalidOperationException("Missing duration."),
             n => $"{f.Minutes} min vs {f.Baseline} min baseline ({n:+0;-0;0} min)");
         var locks = Agent<bool?>("Locks",
-            () => f.WaitSeconds is null ? null : f.WaitSeconds >= 300 && f.Blocker != null,
+            () => f.WaitSeconds is null ? null :
+                f.WaitSeconds >= waitThresholdSeconds && f.Blocker != null,
+            path => path.Signal,
             _ => f.WaitSeconds is null ? "Missing wait data" : f.Blocker is int id
                 ? $"Session {id} blocked the export for {f.WaitSeconds} seconds"
                 : $"{f.WaitSeconds} seconds, no named blocker");
         var plan = Agent<bool?>("Plan",
             () => f.Reads is null || f.ChangedPlan is null
                 ? null : f.ChangedPlan.Value && f.Reads >= 5 * f.NormalReads,
+            path => path.Signal,
             flag => flag is null ? "Missing plan or reads"
                 : $"{(f.ChangedPlan == true ? "Changed" : "Same")} plan, {f.Reads:N0} reads");
         var load = Agent("Load order", () => f.StatsBeforeLoad,
+            path => path.Signal,
             v => v switch { true => "Statistics before load", false => "Statistics after load",
                 null => "Missing load time" });
-        var memory = Agent("Memory", () => approved
-            .Select(l => new Match(l, Cosine(f, l)))
-            .OrderByDescending(m => m.Score).ThenBy(m => m.Lesson.Name).ToArray(),
+        var memory = Agent("Memory", () => MemoryMcp.Search(approved, f.X, f.Y),
+            path => path.Matches ?? [],
             list => string.Join(" · ", list.Select(m => $"{m.Lesson.Name} {m.Score:F2}")));
 
         await Task.WhenAll(timing, locks, plan, load, memory);
@@ -109,6 +124,8 @@ public static class Investigation
         };
         if (choice == "blocking")
         {
+            if (b.Trace is { Complete: false })
+                advice += " The upstream chain is incomplete. Confirm the owner before acting.";
             if (changed == true && early == true)
                 advice += " Then reassess the plan after the wait clears.";
             double gap = delay - f.WaitSeconds!.Value / 60.0;

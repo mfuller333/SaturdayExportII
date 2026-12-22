@@ -1,6 +1,6 @@
 # Two kinds of agents
 
-The five diagnostic agents execute in [the C# coordinator](../Investigation.cs). They operate on one incident and cannot take action on a server.
+The five [diagnostic agents](../Agents.cs) choose read-only tools from separate C# policies. Their next observation determines whether they stop or keep investigating. The [coordinator](../Investigation.cs) starts them in parallel and resolves their findings. [Memory](MEMORY.md) can suggest a check. No agent can approve one or change a server.
 
 The repository also includes two optional read-only profiles for compatible GitHub Copilot environments.
 

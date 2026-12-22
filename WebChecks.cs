@@ -76,13 +76,14 @@ public static class WebChecks
         using var privateStore = await http.GetAsync("/dashboard.sqlite");
         Check(privateStore.StatusCode == HttpStatusCode.NotFound, "Database outside the web root");
 
-        async Task Submit(string scenario, bool approve, string expected)
+        async Task Submit(string scenario, bool approve, string expected, bool fixedChecks = false)
         {
             var fields = new Dictionary<string, string>
             {
                 ["scenario"] = scenario, ["__RequestVerificationToken"] = Token()
             };
             if (approve) fields.Add("approve", "true");
+            if (fixedChecks) fields.Add("fixedChecks", "true");
             using var request = new HttpRequestMessage(HttpMethod.Post, "/")
             {
                 Content = new FormUrlEncodedContent(fields)
@@ -93,6 +94,7 @@ public static class WebChecks
             response.EnsureSuccessStatusCode();
             html = await response.Content.ReadAsStringAsync();
             Check(html.Contains(expected) && Regex.Matches(html, "class=\"row\"").Count == 5
+                && Regex.Matches(html, "class=\"agent-trace\"").Count == (fixedChecks ? 0 : 5)
                 && Regex.Matches(html, "<svg class=\"rail\"").Count == 5,
                 $"Web form {scenario} / {expected}");
         }
@@ -100,7 +102,10 @@ public static class WebChecks
         Check(html.Contains("RUN 1 "), "Rejected submissions created no incidents");
         await Submit("saturday", true, "replay the plan");
         await Submit("today", false, "12 min of delay remain unexplained");
+        Check(html.Contains("208") && html.Contains("142") && html.Contains("search_reviewed_lessons"),
+            "Adaptive mode shows the blocking chain and memory tool");
         await Submit("unknown", false, "Collect wait, plan and load timestamps");
         await Submit("both", false, "reassess the plan");
+        await Submit("today", false, "Fixed checks", fixedChecks: true);
     }
 }

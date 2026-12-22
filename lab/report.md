@@ -6,6 +6,12 @@ Session 142 blocked the export. Check the lock owner and the age of its transact
 
 ![The assistant sends one case to five parallel agents, compares their findings and reports 18 minutes of blocking and 12 unexplained minutes](../docs/flow.gif)
 
+## Is 142 waiting too?
+
+The diagram shows the direct blocker. In the [adaptive C# investigation](../Agents.cs), the Locks agent follows one more lead. Session 142 was waiting for 208. Both links describe the same 18 minutes. Inspect the head of the chain before considering any change.
+
+Compare the recorded tool calls with fixed checks in the [local app](../README.md#run-it-locally). Then try the [MCP memory tool](../docs/MEMORY.md), [fit a ranking weight](../cuda/TRAINING.md) or [compare C# with CUDA](../cuda/README.md).
+
 ## Try to break the recommendation
 
 Pick a variation. Predict the next check, then expand the answer.

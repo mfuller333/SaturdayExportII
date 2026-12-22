@@ -1,0 +1,192 @@
+using System.Data.Common;
+using System.Text;
+using System.Text.Json;
+
+// The internal memory worker and external MCP clients use the same ranking function.
+// The only database capability exposed to the protocol is a fresh read of approved lessons.
+public static class MemoryMcp
+{
+    private const string Tool = "search_reviewed_lessons";
+    private const string Version = "2025-06-18";
+    private const int MaxResults = 5;
+    private enum Phase { New, Negotiated, Ready }
+
+    public static Match[] Search(Lesson[] approved, double x, double y, int limit = MaxResults)
+    {
+        ArgumentNullException.ThrowIfNull(approved);
+        if (limit is < 1 or > MaxResults)
+            throw new ArgumentOutOfRangeException(nameof(limit));
+        // Scaling preserves direction and keeps finite, extreme query values from overflowing.
+        double scale = Math.Max(Math.Abs(x), Math.Abs(y));
+        if (!double.IsFinite(scale) || scale == 0)
+            throw new ArgumentException("Expected a finite nonzero query vector.");
+        var query = new Facts(0, 0, null, null, null, 0, null, null, x / scale, y / scale);
+        return approved.Select(lesson => new Match(lesson, Investigation.Cosine(query, lesson)))
+            .OrderByDescending(match => match.Score)
+            .ThenBy(match => match.Lesson.Name, StringComparer.Ordinal)
+            .Take(limit).ToArray();
+    }
+
+    private static readonly object Descriptor = new
+    {
+        name = Tool,
+        description = "Rank approved synthetic checks by cosine similarity. Verify each against current evidence before using it.",
+        inputSchema = new
+        {
+            type = "object",
+            properties = new
+            {
+                x = new { type = "number", description = "First coordinate of a nonzero query vector." },
+                y = new { type = "number", description = "Second coordinate." },
+                limit = new { type = "integer", minimum = 1, maximum = MaxResults, @default = MaxResults }
+            },
+            required = new[] { "x", "y" },
+            additionalProperties = false
+        },
+        annotations = new { readOnlyHint = true, destructiveHint = false, openWorldHint = false }
+    };
+
+    public static async Task RunAsync(Store store)
+    {
+        using var input = Console.OpenStandardInput();
+        using var output = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false));
+        await ServeAsync(store.ReadApproved, input, output);
+    }
+
+    // A fixed-size frame prevents an unterminated or oversized input from growing without bound.
+    internal static async Task ServeAsync(Func<Lesson[]> readApproved, Stream input, TextWriter output)
+    {
+        var phase = Phase.New;
+        var buffer = new byte[4096];
+        var frame = new byte[16 * 1024];
+        int used = 0;
+        bool oversized = false;
+        int read;
+        while ((read = await input.ReadAsync(buffer)) > 0)
+        {
+            for (int i = 0; i < read; i++)
+            {
+                if (buffer[i] != '\n')
+                {
+                    if (used < frame.Length) frame[used++] = buffer[i];
+                    else oversized = true;
+                    continue;
+                }
+
+                object? response;
+                try
+                {
+                    response = oversized ? Error(null, -32600, "Message exceeds 16 KiB.")
+                        : Dispatch(JsonElement.Parse(frame.AsSpan(0, used),
+                            new JsonDocumentOptions { MaxDepth = 16, AllowDuplicateProperties = false }),
+                            ref phase, readApproved);
+                }
+                catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+                {
+                    response = Error(null, -32700, "Invalid JSON.");
+                }
+                used = 0;
+                oversized = false;
+                if (response is null) continue;
+                await output.WriteLineAsync(JsonSerializer.Serialize(response));
+                await output.FlushAsync();
+            }
+        }
+    }
+
+    private static object Error(object? id, int code, string message) =>
+        new { jsonrpc = "2.0", id, error = new { code, message } };
+
+    private static JsonElement Field(JsonElement obj, string name) =>
+        obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(name, out var value) ? value : default;
+
+    private static string? Text(JsonElement obj, string name) =>
+        Field(obj, name) is { ValueKind: JsonValueKind.String } value ? value.GetString() : null;
+
+    private static object? Dispatch(JsonElement request, ref Phase phase, Func<Lesson[]> readApproved)
+    {
+        if (Text(request, "jsonrpc") != "2.0" || Text(request, "method") is not string method)
+            return Error(null, -32600, "Invalid JSON-RPC request.");
+        var id = Field(request, "id");
+        var parameters = Field(request, "params");
+        bool hasParams = parameters.ValueKind == JsonValueKind.Object;
+        if (id.ValueKind == JsonValueKind.Undefined)
+        {
+            if (method == "notifications/initialized" && phase == Phase.Negotiated
+                && (hasParams || parameters.ValueKind == JsonValueKind.Undefined))
+                phase = Phase.Ready;
+            return null; // Never reply to notifications.
+        }
+        // Decode the ID before echoing it so bad UTF-8 is caught at the protocol boundary.
+        if (id.ValueKind == JsonValueKind.String) _ = id.GetString();
+        else if (id.ValueKind != JsonValueKind.Number || !id.TryGetInt64(out _))
+            return Error(null, -32600, "Expected a string or integer request ID.");
+
+        object Ok(object result) => new { jsonrpc = "2.0", id, result };
+        object Invalid(string message) => Error(id, -32602, message);
+        if (!hasParams && parameters.ValueKind != JsonValueKind.Undefined)
+            return Invalid("Expected an object for params.");
+        if (method == "ping") return Ok(new { });
+        if (method == "initialize")
+        {
+            if (phase != Phase.New) return Error(id, -32600, "Already initialized.");
+            var client = Field(parameters, "clientInfo");
+            if (string.IsNullOrWhiteSpace(Text(parameters, "protocolVersion"))
+                || Field(parameters, "capabilities").ValueKind != JsonValueKind.Object
+                || string.IsNullOrWhiteSpace(Text(client, "name"))
+                || string.IsNullOrWhiteSpace(Text(client, "version")))
+                return Invalid("Expected protocolVersion, capabilities and clientInfo with name and version.");
+            phase = Phase.Negotiated;
+            return Ok(new
+            {
+                protocolVersion = Version,
+                capabilities = new { tools = new { listChanged = false } },
+                serverInfo = new { name = "saturday-export-memory", version = "1.0.0" }
+            });
+        }
+        if (phase != Phase.Ready) return Error(id, -32002, "Complete the initialization handshake first.");
+        if (method == "tools/list") return Ok(new { tools = new[] { Descriptor } });
+        if (method != "tools/call") return Error(id, -32601, "Method not found.");
+        if (Text(parameters, "name") != Tool) return Invalid("Unknown tool.");
+
+        var args = Field(parameters, "arguments");
+        var x = Field(args, "x");
+        var y = Field(args, "y");
+        var size = Field(args, "limit");
+        int limit = MaxResults;
+        if (x.ValueKind != JsonValueKind.Number || y.ValueKind != JsonValueKind.Number
+            || !x.TryGetDouble(out var qx) || !y.TryGetDouble(out var qy)
+            || !double.IsFinite(qx) || !double.IsFinite(qy) || (qx == 0 && qy == 0)
+            || (size.ValueKind != JsonValueKind.Undefined
+                && (size.ValueKind != JsonValueKind.Number || !size.TryGetInt32(out limit)))
+            || limit is < 1 or > MaxResults
+            || args.EnumerateObject().Any(p => p.Name is not ("x" or "y" or "limit")))
+            return Invalid("Provide finite x and y, not both zero, and optionally an integer limit from 1 to 5.");
+
+        object Failure(string text) => Ok(new { isError = true, content = new[] { new { type = "text", text } } });
+        try
+        {
+            var matches = Search(readApproved(), qx, qy, limit).Select(m => new
+            {
+                name = m.Lesson.Name, score = m.Score, revision = m.Lesson.Revision, advice = m.Lesson.Advice
+            }).ToArray();
+            var data = new { matches };
+            return Ok(new
+            {
+                isError = false,
+                structuredContent = data,
+                content = new[] { new { type = "text", text = JsonSerializer.Serialize(data) } }
+            });
+        }
+        catch (FileNotFoundException)
+        {
+            return Failure("No console memory yet. Run the Saturday console case in the lab folder first.");
+        }
+        catch (Exception ex) when (ex is DbException or IOException or UnauthorizedAccessException
+            or ArgumentException or InvalidOperationException or InvalidCastException or OverflowException
+            or FormatException)
+        {
+            return Failure("Could not read reviewed lessons. Check the local lab database.");
+        }
+    }
+}

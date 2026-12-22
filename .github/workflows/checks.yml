@@ -26,6 +26,10 @@ jobs:
         run: dotnet build -c Release --no-restore -warnaserror
       - name: Run decision, storage and HTTP checks
         run: dotnet run --no-build -c Release -- test
+      - name: Compare workload thresholds and conflicting signals
+        run: dotnet run --no-build -c Release -- sensitivity
+      - name: Test the optional ranking lab on the CPU
+        run: dotnet run --project cuda -c Release -- --test
       - name: Verify the SQL Server vector example with LocalDB 2025 when available
         if: runner.os == 'Windows'
         shell: powershell
@@ -78,3 +82,30 @@ jobs:
           path: ${{ runner.temp }}/SaturdayExportII-win-x64/
           if-no-files-found: error
           retention-days: 14
+  cuda-compile:
+    name: Compile the NVIDIA extension (no GPU required)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify the CUDA 13.2 manifest and packages, then compile
+        shell: bash
+        run: |
+          set -euo pipefail
+          url=https://developer.download.nvidia.com/compute/cuda/redist
+          out="${RUNNER_TEMP:-$PWD}/cuda-lab"
+          mkdir -p "$out/toolkit"
+          curl --fail --silent --show-error --location --retry 2 --max-time 60 "$url/redistrib_13.2.0.json" -o "$out/manifest.json"
+          echo "8ce26ee1cb7ff13286f20dd2c6efbe268776bb13d71108c69cd04453b9d85d2b  $out/manifest.json" | sha256sum -c -
+          for component in cuda_cccl cuda_crt cuda_cudart cuda_nvcc libnvvm cuda_culibos; do
+            read -r path digest < <(jq -er --arg k "$component" '.[$k]["linux-x86_64"] | [.relative_path,.sha256] | @tsv' "$out/manifest.json")
+            archive="$out/$component.tar.xz"
+            curl --fail --silent --show-error --location --retry 2 --max-time 120 "$url/$path" -o "$archive"
+            echo "$digest  $archive" | sha256sum -c -
+            tar -xf "$archive" --strip-components=1 -C "$out/toolkit"
+          done
+          "$out/toolkit/bin/nvcc" --version
+          "$out/toolkit/bin/nvcc" --shared -std=c++17 -O2 -Xcompiler=-fPIC -L"$out/toolkit/lib" cuda/SaturdayVectors.cu -o "$out/libSaturdayVectors.so"
+          nm -D --defined-only "$out/libSaturdayVectors.so" | grep -E ' T rank_cosines$'

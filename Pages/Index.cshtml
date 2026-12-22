@@ -5,6 +5,7 @@
 @functions {
     private Report? result;
     private string? message;
+    private bool fixedChecks;
 
     public async Task OnPostAsync()
     {
@@ -12,8 +13,10 @@
         var scenario = form["scenario"].ToString();
         var approval = form["approve"].ToString();
         bool validApproval = bool.TryParse(approval, out bool approve);
+        bool validMode = bool.TryParse(form["fixedChecks"].ToString(), out fixedChecks);
         if (Request.Query.Count != 0 || form["scenario"].Count != 1 || form["approve"].Count > 1
             || scenario is not ("saturday" or "today" or "unknown" or "both")
+            || form["fixedChecks"].Count > 1 || (form.ContainsKey("fixedChecks") && !validMode)
             || (form.ContainsKey("approve") && !validApproval)
             || (approve && scenario != "saturday"))
         {
@@ -23,7 +26,7 @@
         }
         try
         {
-            result = await Lab.Run(scenario, approve, trace: true);
+            result = await Lab.Run(scenario, approve, trace: true, fixedChecks: fixedChecks);
         }
         catch (ReviewRequiredException ex)
         {
@@ -66,7 +69,19 @@
     <section class="card">
         <h2>Choose a case</h2>
         <p>Start with Saturday. Review the findings, approve the diagnostic check, then try Today.</p>
-        <form method="post" class="cases" asp-page="/Index" asp-fragment="report">
+        <form method="post" class="cases" asp-page="/Index" asp-fragment="report" aria-label="Run an investigation">
+            <div class="mode">
+                <div>
+                    <strong>Adaptive agents</strong>
+                    <p id="mode-help">Each agent can make up to six tool calls, choosing its next check from the last result.
+                        Agents use the same read-only memory tool exposed over MCP. The app calls it locally.
+                        No LLM or remote service is required.</p>
+                </div>
+                <label>
+                    <input type="checkbox" name="fixedChecks" value="true" checked="@fixedChecks" aria-describedby="mode-help">
+                    Compare with fixed checks
+                </label>
+            </div>
             @foreach (string key in new[] { "saturday", "today", "unknown", "both" })
             {
                 <button name="scenario" value="@key" class="@(result?.Scenario == key ? "selected" : "")">
@@ -84,21 +99,30 @@
     {
         var first = r.Evidence.Min(e => e.StartMs);
         var span = Math.Max(1, r.Evidence.Max(e => e.EndMs) - first);
-        var nearest = r.Ranking.First();
+        var nearest = r.Ranking.FirstOrDefault();
+        var headBlocker = r.Evidence.FirstOrDefault(e => e.Agent == "Locks")?.Trace?.HeadBlocker;
         <section class="card">
-            <small>RUN @r.Id &nbsp; / &nbsp; @Name(r.Scenario)</small>
+            <small>RUN @r.Id &nbsp; / &nbsp; @Name(r.Scenario) &nbsp; / &nbsp; @(fixedChecks ? "Fixed checks" : "Adaptive agents")</small>
             <div class="compare">
-                <div><p>Closest approved vector</p><h2>@Name(nearest.Lesson.Name) · @nearest.Score.ToString("F2")</h2></div>
+                <div>
+                    <p>Closest approved vector</p>
+                    <h2>@(nearest == null ? "No match" : $"{Name(nearest.Lesson.Name)} · {nearest.Score:F2}")</h2>
+                </div>
                 <div><p>Investigate first</p><h2>@Name(r.Choice)</h2></div>
             </div>
             <p>@r.Advice</p>
+            @if (r.Facts.Blocker is int direct && headBlocker is int upstream && upstream != direct)
+            {
+                <p class="chain"><strong>Follow the locks.</strong> Session @direct directly blocked the export.
+                    Session @upstream heads the blocking chain. Inspect its transaction before counting any more time.</p>
+            }
             @if (r.Choice == "blocking" && r.Facts.WaitSeconds == 1080)
             {
                 <div class="time"><b>18 min on locks</b><b>12 min unexplained</b></div>
             }
         </section>
         <section class="card">
-            <h2>Five parallel checks</h2>
+            <h2>@(fixedChecks ? "Five parallel checks" : "Five parallel agents")</h2>
             <p>All five worker intervals overlap for @r.Overlap.ToString("F1") ms. Each includes 100 ms of simulated I/O.</p>
             @foreach (var e in r.Evidence)
             {
@@ -112,6 +136,33 @@
                         <rect x="@offset" width="@length" height="10" rx="2" fill="#008d83" />
                     </svg>
                 </div>
+                @if (e.Trace is { } trace)
+                {
+                    <details class="agent-trace">
+                        <summary>
+                            <span>@e.Agent trace</span>
+                            <span class="budget">@trace.Steps.Length / 6 tool calls</span>
+                        </summary>
+                        <div class="trace-body">
+                            <p><strong>Goal</strong> @trace.Goal</p>
+                            <ol>
+                                @foreach (var step in trace.Steps)
+                                {
+                                    <li>
+                                        <code>@step.Tool</code>
+                                        <dl>
+                                            <dt>Why</dt>
+                                            <dd>@step.Reason</dd>
+                                            <dt>Result</dt>
+                                            <dd>@step.Observation</dd>
+                                        </dl>
+                                    </li>
+                                }
+                            </ol>
+                            <p class="stop"><strong>@(trace.Complete ? "Complete" : "Stopped early")</strong> @trace.StopReason</p>
+                        </div>
+                    </details>
+                }
             }
             <details>
                 <summary>Inspect the recorded evidence</summary>
@@ -125,6 +176,10 @@
                 <p>Check load order and replay the plan on a test copy. Approval saves this diagnostic suggestion locally. It never runs a fix.</p>
                 <form method="post" asp-page="/Index" asp-fragment="report">
                     <input type="hidden" name="scenario" value="saturday">
+                    @if (fixedChecks)
+                    {
+                        <input type="hidden" name="fixedChecks" value="true">
+                    }
                     <button class="selected" name="approve" value="true">Approve Saturday’s check and rerun</button>
                 </form>
             </section>

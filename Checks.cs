@@ -52,9 +52,18 @@ public static class Checks
             cmd.CommandText = """
                 SELECT (SELECT COUNT(*) FROM Incident) = 8
                    AND (SELECT COUNT(*) FROM Evidence) = 40
+                   AND (SELECT COUNT(*) FROM AgentTrace) = 40
                    AND (SELECT reviewed_run FROM Lesson WHERE name = 'plan') = 1;
                 """;
             Check(invalid && (long)cmd.ExecuteScalar()! == 1, "Rollback and review provenance");
+            var baseline = await db.Run("today", fixedChecks: true);
+            if (baseline.Choice != today.Choice || baseline.Evidence.Any(e => e.Trace != null)
+                || today.Evidence.Any(e => e.Trace == null || e.Trace.Steps.Length is < 1 or > 6))
+                throw new Exception("Adaptive and fixed traces diverged unexpectedly.");
+            cmd.CommandText = "SELECT COUNT(*) FROM AgentTrace WHERE incident_id = $id;";
+            cmd.Parameters.AddWithValue("$id", baseline.Id);
+            if ((long)cmd.ExecuteScalar()! != 0) throw new Exception("Fixed mode stored agent activity.");
+            Console.WriteLine("PASS baseline comparison and persistent agent traces");
         }
         finally { File.Delete(file); }
     }
