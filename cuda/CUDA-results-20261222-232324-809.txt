@@ -1,0 +1,30 @@
+Saturday Export II | 89353e207b7be46aa4ea8b5172248a12ff04662f
+UTC 2026-12-22T23:23:24.8209306Z | .NET 10.0.14 | Win32NT
+Lab source hashes match the packaged manifest.
+NVIDIA GeForce RTX 4070 Laptop GPU, 597.01
+Build cuda_13.2.r13.2/compiler.37668154_0
+C# and native CUDA builds completed.
+11 CPU checks passed. Checking real CUDA calls next.
+Batch 2 | trial 1 | CUDA call including library load, allocation, both transfers and cleanup: 665.325 ms. Max absolute error 0.
+Batch 2 | trial 2 | CUDA call including library load, allocation, both transfers and cleanup: 75.392 ms. Max absolute error 0.
+Batch 2 | trial 3 | CUDA call including library load, allocation, both transfers and cleanup: 71.077 ms. Max absolute error 0.
+Batch 4 | trial 1 | CUDA call including library load, allocation, both transfers and cleanup: 77.479 ms. Max absolute error 0.
+Batch 4 | trial 2 | CUDA call including library load, allocation, both transfers and cleanup: 85.407 ms. Max absolute error 0.
+Batch 4 | trial 3 | CUDA call including library load, allocation, both transfers and cleanup: 86.949 ms. Max absolute error 0.
+Batch 255 | trial 1 | CUDA call including library load, allocation, both transfers and cleanup: 87.932 ms. Max absolute error 5.96E-08.
+Batch 255 | trial 2 | CUDA call including library load, allocation, both transfers and cleanup: 82.110 ms. Max absolute error 5.96E-08.
+Batch 255 | trial 3 | CUDA call including library load, allocation, both transfers and cleanup: 83.615 ms. Max absolute error 5.96E-08.
+Batch 256 | trial 1 | CUDA call including library load, allocation, both transfers and cleanup: 78.175 ms. Max absolute error 5.96E-08.
+Batch 256 | trial 2 | CUDA call including library load, allocation, both transfers and cleanup: 83.838 ms. Max absolute error 5.96E-08.
+Batch 256 | trial 3 | CUDA call including library load, allocation, both transfers and cleanup: 77.083 ms. Max absolute error 5.96E-08.
+Batch 257 | trial 1 | CUDA call including library load, allocation, both transfers and cleanup: 78.747 ms. Max absolute error 5.96E-08.
+Batch 257 | trial 2 | CUDA call including library load, allocation, both transfers and cleanup: 75.820 ms. Max absolute error 5.96E-08.
+Batch 257 | trial 3 | CUDA call including library load, allocation, both transfers and cleanup: 83.368 ms. Max absolute error 5.96E-08.
+Batch 100,000 | trial 1 | CUDA call including library load, allocation, both transfers and cleanup: 77.821 ms. Max absolute error 5.96E-08.
+Batch 100,000 | trial 2 | CUDA call including library load, allocation, both transfers and cleanup: 84.091 ms. Max absolute error 5.96E-08.
+Batch 100,000 | trial 3 | CUDA call including library load, allocation, both transfers and cleanup: 76.038 ms. Max absolute error 5.96E-08.
+Batch 1,000,000 | trial 1 | CUDA call including library load, allocation, both transfers and cleanup: 80.383 ms. Max absolute error 5.96E-08.
+Batch 1,000,000 | trial 2 | CUDA call including library load, allocation, both transfers and cleanup: 80.590 ms. Max absolute error 5.96E-08.
+Batch 1,000,000 | trial 3 | CUDA call including library load, allocation, both transfers and cleanup: 179.720 ms. Max absolute error 5.96E-08.
+PASS CUDA | 21 batches | 84 decisions | CPU and GPU agree within 0.00001.
+Results saved in CUDA-results-20261222-232324-809.txt

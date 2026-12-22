@@ -169,6 +169,8 @@ dotnet run --project cuda -c Release -- --test --fit --count 100000
 
 The ranker chooses among eligible lessons. It cannot recover a check the evidence rules excluded. Inspect the losing case in the holdout before proposing a new weight.
 
+[See the RTX 4070 results and replay all 21 CUDA trials](cuda/README.md#did-the-gpu-change-the-answer).
+
 ## Extend it
 
 Change the wait in Today to 299 seconds, then 300. Run the tests and explain why one second affects the recommendation. Timing already compares scheduled and actual start. For a sixth agent, investigate file write stalls. Before assigning the missing 12 minutes, check the baseline and exclude intervals that overlap known waits. Update the barrier count, worker list, report, tests and diagram together.
