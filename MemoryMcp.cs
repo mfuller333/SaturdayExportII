@@ -30,7 +30,9 @@ public static class MemoryMcp
     private static readonly object Descriptor = new
     {
         name = Tool,
-        description = "Rank approved synthetic checks by cosine similarity. Verify each against current evidence before using it.",
+        description = "Rank approved synthetic checks by cosine similarity. Each match includes up to two reviewed " +
+            "examples for that revision. caseId identifies the sample, supports says whether it favors the check, " +
+            "and evidence explains why. Verify the suggestion against current observations.",
         inputSchema = new
         {
             type = "object",
@@ -168,7 +170,11 @@ public static class MemoryMcp
         {
             var matches = Search(readApproved(), qx, qy, limit).Select(m => new
             {
-                name = m.Lesson.Name, score = m.Score, revision = m.Lesson.Revision, advice = m.Lesson.Advice
+                name = m.Lesson.Name, score = m.Score, revision = m.Lesson.Revision, advice = m.Lesson.Advice,
+                examples = m.Lesson.Examples.Select(e => new
+                {
+                    caseId = e.CaseId, supports = e.Supports, evidence = e.Evidence
+                }).ToArray()
             }).ToArray();
             var data = new { matches };
             return Ok(new

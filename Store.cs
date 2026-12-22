@@ -24,6 +24,17 @@ public sealed class Store(string file)
             approved INTEGER NOT NULL CHECK (approved IN (0, 1)),
             reviewed_run INTEGER REFERENCES Incident(id)
         );
+        CREATE TABLE IF NOT EXISTS ReviewedExample (
+            lesson TEXT NOT NULL REFERENCES Lesson(name),
+            revision INTEGER NOT NULL CHECK (revision > 0),
+            case_id TEXT NOT NULL CHECK (length(case_id) BETWEEN 1 AND 64),
+            supports INTEGER NOT NULL CHECK (supports IN (0, 1)),
+            evidence TEXT NOT NULL CHECK (length(evidence) BETWEEN 1 AND 360),
+            reviewed INTEGER NOT NULL DEFAULT 0 CHECK (reviewed IN (0, 1)),
+            PRIMARY KEY (lesson, revision, case_id)
+        );
+        CREATE INDEX IF NOT EXISTS ReviewedExample_Search
+            ON ReviewedExample (lesson, revision, supports, case_id) WHERE reviewed = 1;
         CREATE TABLE IF NOT EXISTS AgentTrace (
             incident_id INTEGER NOT NULL, agent TEXT NOT NULL,
             trace_json TEXT NOT NULL, PRIMARY KEY (incident_id, agent),
@@ -48,17 +59,47 @@ public sealed class Store(string file)
     {
         var approved = new List<Lesson>();
         cmd.Parameters.Clear();
-        cmd.CommandText = "SELECT name, x, y, next_check, revision FROM Lesson WHERE approved = 1 ORDER BY name;";
+        // A read-only MCP session can use an older lab database without migrating it.
+        // A normal lab run creates the new table. Each lookup reads at most one
+        // reviewed example per direction for the lesson's current revision.
+        cmd.CommandText = "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'ReviewedExample';";
+        cmd.CommandText = cmd.ExecuteScalar() is null ? """
+            SELECT name, x, y, next_check, revision, NULL, NULL, NULL
+            FROM Lesson WHERE approved = 1 ORDER BY name;
+            """ : """
+            WITH Direction(supports) AS (VALUES (1), (0))
+            SELECT l.name, l.x, l.y, l.next_check, l.revision,
+                   e.case_id, e.supports, e.evidence
+            FROM Lesson AS l
+            CROSS JOIN Direction AS d
+            LEFT JOIN ReviewedExample AS e ON e.rowid = (
+                SELECT r.rowid FROM ReviewedExample AS r
+                WHERE r.lesson = l.name AND r.revision = l.revision
+                  AND r.reviewed = 1 AND r.supports = d.supports
+                ORDER BY r.case_id LIMIT 1
+            )
+            WHERE l.approved = 1
+            ORDER BY l.name, d.supports DESC;
+            """;
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
-            approved.Add(new Lesson(reader.GetString(0), reader.GetDouble(1),
-                reader.GetDouble(2), reader.GetString(3), reader.GetInt32(4)));
+        {
+            string name = reader.GetString(0);
+            if (approved.Count == 0 || approved[^1].Name != name)
+                approved.Add(new Lesson(name, reader.GetDouble(1), reader.GetDouble(2),
+                    reader.GetString(3), reader.GetInt32(4)));
+            if (reader.IsDBNull(5)) continue;
+            var example = new ReviewedExample(reader.GetString(5), reader.GetBoolean(6), reader.GetString(7));
+            approved[^1] = approved[^1] with { Examples = [.. approved[^1].Examples, example] };
+        }
         return approved.ToArray();
     }
 
     public async Task<Report> Run(string scenario, bool approve = false,
-        bool trace = false, Facts? sample = null, bool fixedChecks = false)
+        bool trace = false, Facts? sample = null, bool fixedChecks = false, string slow = "")
     {
+        if (slow is not ("" or "Locks" or "Memory") || (slow != "" && (approve || fixedChecks)))
+            throw new ArgumentException("Only adaptive investigations may simulate a delayed read.");
         if (approve && (scenario != "saturday" || sample != null))
             throw new ArgumentException("Approval applies only to Saturday’s sample.");
         var facts = sample ?? Facts.For(scenario);
@@ -88,11 +129,28 @@ public sealed class Store(string file)
                 ('blocking', 0.8, 0.6, 'Inspect the lock owner and transaction age.', 1, 1),
                 ('plan', 1, 0, 'Check load order and replay the plan on a test copy.', 1, 0);
             """);
+        // Curated synthetic examples, independent of raw incidents. Approval of the
+        // lesson and review of the example are separate requirements for retrieval.
+        Execute("""
+            INSERT OR IGNORE INTO ReviewedExample
+                (lesson, revision, case_id, supports, evidence, reviewed)
+            VALUES
+                ('plan', 1, 'saturday', 1,
+                 'The plan changed and reads rose from 1.2M to 18M. Check the plan and load order.', 1),
+                ('plan', 1, 'today', 0,
+                 'The plan stayed the same and reads held at 1.2M. Look for other evidence.', 1),
+                ('blocking', 1, 'today', 1,
+                 'The export waited 18 minutes on session 142. Inspect the lock chain.', 1),
+                ('blocking', 1, 'saturday', 0,
+                 'The wait lasted four seconds and no blocker was identified.', 1);
+            """);
         if (approve)
         {
             var reviewed = Execute("""
-                SELECT MAX(id) FROM Incident
-                WHERE label = 'saturday' AND decision = 'plan' AND facts = @p0;
+                SELECT MAX(id) FROM Incident AS i
+                WHERE label = 'saturday' AND decision = 'plan' AND facts = @p0
+                  AND NOT EXISTS (SELECT 1 FROM Evidence AS e
+                                  WHERE e.incident_id = i.id AND e.thread_id = 0);
                 """, JsonSerializer.Serialize(facts));
             if (reviewed is null or DBNull)
                 throw new ReviewRequiredException();
@@ -102,8 +160,11 @@ public sealed class Store(string file)
                 """, reviewed);
         }
 
-        var result = await Investigation.Run(scenario, facts, ApprovedSnapshot(cmd), trace,
-            fixedChecks: fixedChecks);
+        var result = await Investigation.RunCore(scenario, facts, ApprovedSnapshot(cmd), trace,
+            fixedChecks: fixedChecks, beforeChecks: slow == "" ? null : (name, token) =>
+            {
+                if (name == slow) token.WaitHandle.WaitOne(TimeSpan.FromSeconds(3));
+            });
         var id = (long)Execute("""
             INSERT INTO Incident (label, facts, decision, recommendation, ranking)
             VALUES (@p0, @p1, @p2, @p3, @p4) RETURNING id;

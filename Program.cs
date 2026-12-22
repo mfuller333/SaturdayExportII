@@ -13,6 +13,14 @@ if (testing)
     await Checks.Run();
     AgentChecks.Run();
     await MemoryMcpChecks.RunAsync();
+    await DeadlineChecks.RunAsync();
+    Budget.Test();
+}
+
+if (args is ["budget"])
+{
+    Budget.Run();
+    return;
 }
 
 if (args is ["sensitivity"])
@@ -26,7 +34,7 @@ if (!testing && args.Length > 0)
     if (args[0] is not ("saturday" or "today" or "unknown" or "both")
         || args.Skip(1).Any(a => a is not ("--approve" or "--trace" or "--fixed")))
     {
-        Console.Error.WriteLine("Use saturday|today|unknown|both [--trace] [--approve] [--fixed], test, sensitivity, mcp, or no arguments for the UI.");
+        Console.Error.WriteLine("Use saturday|today|unknown|both [--trace] [--approve] [--fixed], test, sensitivity, budget, mcp, or no arguments for the UI.");
         Environment.ExitCode = 2;
         return;
     }
@@ -37,7 +45,8 @@ if (!testing && args.Length > 0)
             fixedChecks: args.Contains("--fixed"));
         foreach (var item in report.Evidence)
         {
-            Console.WriteLine($"{item.Agent,-12} Thread {item.ThreadId,3}   {item.Detail}");
+            Console.WriteLine(item.TimedOut ? $"{item.Agent,-12} Timed out. No observation." :
+                $"{item.Agent,-12} Thread {item.ThreadId,3}   {item.Detail}");
             if (args.Contains("--trace") && item.Trace is { } route)
             {
                 Console.WriteLine($"    Goal: {route.Goal}");

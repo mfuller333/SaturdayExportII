@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Microsoft.Data.Sqlite;
 
 public static class MemoryMcpChecks
 {
@@ -37,6 +38,29 @@ public static class MemoryMcpChecks
         string file = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.sqlite");
         var store = new Store(file);
         var vector = new { x = 1, y = 0 };
+        void Fixture(string sql)
+        {
+            using var db = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = file, Mode = SqliteOpenMode.ReadWrite, Pooling = false
+            }.ToString());
+            db.Open();
+            using var cmd = db.CreateCommand();
+            cmd.CommandText = sql;
+            cmd.ExecuteNonQuery();
+        }
+
+        static bool Pair(JsonElement match, string supporting, string contradicting)
+        {
+            var examples = match.GetProperty("examples");
+            return examples.GetArrayLength() == 2
+                && examples[0].GetProperty("caseId").GetString() == supporting
+                && examples[0].GetProperty("supports").GetBoolean()
+                && examples[1].GetProperty("caseId").GetString() == contradicting
+                && !examples[1].GetProperty("supports").GetBoolean()
+                && examples.EnumerateArray().All(e => !string.IsNullOrWhiteSpace(e.GetProperty("evidence").GetString()));
+        }
+
         try
         {
             var hello = await Exchange(store, Initialize, Ready, Ping, List, Call(10, vector));
@@ -63,7 +87,9 @@ public static class MemoryMcpChecks
             var initial = Matches(before[1]);
             Check(initial.GetArrayLength() == 1 && initial[0].GetProperty("name").GetString() == "blocking"
                 && Math.Abs(initial[0].GetProperty("score").GetDouble() - 0.8) < 1e-9
-                && !before[1].GetRawText().Contains("replay"), "Unapproved plan is hidden");
+                && Pair(initial[0], "today", "saturday")
+                && !before[1].GetRawText().Contains("replay") && !before[1].GetRawText().Contains("18M"),
+                "Unapproved plan and its reviewed examples stay hidden");
 
             await store.Run("saturday", approve: true);
             byte[] snapshot = File.ReadAllBytes(file);
@@ -75,6 +101,30 @@ public static class MemoryMcpChecks
                 && result.GetProperty("content")[0].GetProperty("text").GetString()
                     == result.GetProperty("structuredContent").GetRawText()
                 && snapshot.SequenceEqual(File.ReadAllBytes(file)), "Reviewed plan appears first with no database changes");
+            Check(Pair(reviewed[0], "saturday", "today") && Pair(reviewed[1], "today", "saturday"),
+                "The same two samples support opposite diagnostic checks");
+
+            Fixture("""
+                INSERT INTO ReviewedExample (lesson, revision, case_id, supports, evidence, reviewed)
+                VALUES ('blocking', 1, 'a', 1, 'HIDDEN pending review', 0),
+                       ('blocking', 1, 'z', 1, 'HIDDEN extra supporting case', 1),
+                       ('blocking', 1, 'z2', 0, 'HIDDEN extra counterexample', 1);
+                UPDATE Lesson SET revision = 2 WHERE name = 'plan';
+                UPDATE Incident SET recommendation = 'HIDDEN raw incident';
+                """);
+            var filtered = await Exchange(store, Initialize, Ready, Call(2, vector));
+            var current = Matches(filtered[1]);
+            Check(current[0].GetProperty("revision").GetInt32() == 2
+                && current[0].GetProperty("examples").GetArrayLength() == 0
+                && Pair(current[1], "today", "saturday") && !filtered[1].GetRawText().Contains("HIDDEN"),
+                "Exclude stale, unreviewed and excess examples and raw incidents");
+
+            Fixture("ALTER TABLE ReviewedExample RENAME TO PreviousExamples;");
+            snapshot = File.ReadAllBytes(file);
+            var legacy = await Exchange(store, Initialize, Ready, Call(2, vector));
+            Check(Matches(legacy[1]).GetArrayLength() == 2
+                && Matches(legacy[1]).EnumerateArray().All(m => m.GetProperty("examples").GetArrayLength() == 0)
+                && snapshot.SequenceEqual(File.ReadAllBytes(file)), "Legacy lessons need no write or migration on read");
 
             Lesson[] tie = [new("z", 1, 0, "Last", 1), new("a", 1, 0, "First", 1)];
             Check(MemoryMcp.Search(tie, double.MaxValue, 0, 1).Single().Lesson.Name == "a"

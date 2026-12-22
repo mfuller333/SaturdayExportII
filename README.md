@@ -1,6 +1,6 @@
 # Saturday Export II · Five agents, one assistant
 
-**[Try the Part II lab →](lab/README.md)** · [Windows download](#windows-download) · [C# app](#run-it-locally) · [SQL](#optional-sql-server-2025-exercise) · [Training](cuda/TRAINING.md) · [CUDA](cuda/README.md) · [Build checks](https://github.com/mfuller333/SaturdayExportII/actions)
+**[Try the Part II lab →](lab/README.md)** · [Windows download](#windows-download) · [C# app](#run-it-locally) · [Memory](docs/MEMORY.md) · [Token budget](#budget-the-explanation) · [SQL](#optional-sql-server-2025-exercise) · [Training](cuda/TRAINING.md) · [CUDA](cuda/README.md) · [Build checks](https://github.com/mfuller333/SaturdayExportII/actions)
 
 [![Try the lab with five detective cats investigating a delayed export](wwwroot/agents.png)](lab/README.md)
 
@@ -37,9 +37,50 @@ Open `http://127.0.0.1:8765/` on this computer. Choose **Saturday**, review the 
 
 Expand **Locks trace** on Today. The export waits on session 142. The agent checks whether 142 itself is waiting and follows that lead to session 208. The two links describe the same interval. The lab counts the 18 minutes once. Select **Compare with fixed checks** and rerun Today to see where a single check would stop.
 
-The [agent policies](Agents.cs) are written in C#. A worker spends at most six read-only tool calls pursuing its goal. It records the reason, observation and stop condition. Missing data, stale records, a cycle or an exhausted budget can stop a branch early. There is no free-form planner and no external model call.
+Each [C# agent](Agents.cs) keeps its own state. A tool returns a typed observation that determines which read comes next. Each agent gets **up to six read-only tool calls** including optional memory lookups. Each trace records the reasons, observations and stop condition. There is no free-form planner or external inference call.
+
+| Agent | First question | Follow-up and stopping point |
+| --- | --- | --- |
+| Timing | How much longer did it run? | Compare scheduled and actual start. Keep runtime separate if the schedule is missing. |
+| Locks | Did the wait reach the threshold? | Follow owners to the head. Stop on a short wait, cycle, gap or stale row. |
+| Plan | How many reads? Did the plan change? | For a change, compare reads with baseline. An unchanged plan ends this lead. |
+| Load order | When did statistics run? | For early statistics, check the plan. After-load statistics end the search. |
+| Memory | What approved lesson is closest? | Check it against current facts. A contradiction allows one more lead. Missing evidence stays unknown. |
 
 The [MCP memory exercise](docs/MEMORY.md) exposes one tool, `search_reviewed_lessons`. Agents use its implementation locally against the approved snapshot. An external client can call it through standard input and output. No agent can approve a check or change a database server.
+
+After approving Saturday, choose **Today** and expand **When does the closest lesson fit?** to compare reviewed examples for and against the plan check. Then open **Memory trace**. Five calls get the case vector, search, compare the plan, measure the wait and identify the direct owner. The 1.00 match keeps its score. The 0.80 lead fits today's evidence. The separate Locks agent checks the upstream owner.
+
+## Give everyone the same deadline
+
+All five agents share **two seconds** for startup and investigation. In **Investigation mode**, try the following runs.
+
+| Mode | Case | What survives the cutoff |
+| --- | --- | --- |
+| Delay Locks | Saturday | A plan match cannot fill in the missing wait. Approval is unavailable. |
+| Delay Memory | Today | Direct evidence still identifies blocking. The report omits playbook advice. |
+| Adaptive agents | Today | Compare the full traces with both partial reports. |
+
+The [deadline tests](DeadlineChecks.cs) hold workers past the cutoff and check that late results stay out. Cancellation is cooperative. A blocked read can finish later. Database setup, persistence and rendering sit outside the investigation timer. A production service also needs transport timeouts, request cancellation and a limit on concurrent cases.
+
+## Budget the explanation
+
+The investigation uses zero LLM tokens. The [C# budget simulator](Budget.cs) asks what one optional plain-English summary would cost. It makes no network calls. After the Release build, run the following command or use `SaturdayExportII.exe budget` in the Windows package.
+
+```console
+dotnet run -c Release --no-build -- budget
+```
+
+One shared daily balance of 3,240,000 tokens covers 1,440 full requests. Reserve the measured prompt (at most 2,000 tokens) and 250 output tokens before dispatch. A 110-token answer returns 140 to the balance. Unknown usage keeps the reservation. One case gets one attempt. If the request cannot fit, return the local report. The simulation is in memory for one process. A distributed service needs a durable, atomic reservation per case and a separate dollar limit.
+
+At 100 checks per minute over 30 days, compare six model calls on every check with one summary on 1% of checks. These examples assume full prompts and replies, with no other fees.
+
+| Illustrative USD per million input / output tokens | 25,920,000 calls | 43,200 calls |
+| --- | ---: | ---: |
+| $0.80 / $3.20 | $62,208.00 | $103.68 |
+| $0.06 / $0.24 | $4,665.60 | $7.78 |
+
+Set `LAB_STANDARD_INPUT`, `LAB_STANDARD_OUTPUT`, `LAB_ECONOMY_INPUT` and `LAB_ECONOMY_OUTPUT` to your own rates per million. Set `LAB_HOST_MONTHLY_USD` to an all-in monthly cost for your own model including hardware, power, operations and failover. Use decimal amounts without a currency sign. Compare options on identical reviewed cases, peak load, missed evidence and response time. Choose the smallest model that preserves the facts. The C# report is always available.
 
 ## What should change?
 
@@ -73,9 +114,9 @@ The trace reports managed thread IDs and the overlap across all workers. Each wo
 ## Follow the evidence
 
 1. [Investigation.cs](Investigation.cs) gives five workers the same snapshot. Timing measures the delay. Locks identifies a blocker. Plan checks changes and reads. Load order compares statistics with the load. Memory ranks approved checks.
-2. The coordinator waits for all five. A named blocker and at least 300 seconds of waiting take priority. Otherwise a changed plan, at least five times the usual reads and statistics collected before the load can justify a plan review. Missing required evidence leaves the case open.
+2. The coordinator collects completed findings until all five return or the deadline expires. A named blocker and at least 300 seconds of waiting take priority. Otherwise a changed plan, at least five times the usual reads and statistics collected before the load can justify a plan review. Missing required evidence leaves the case open.
 3. A lesson may supply advice only when its name agrees with the decision and its cosine similarity reaches 0.70. These are adjustable teaching thresholds.
-4. [Store.cs](Store.cs) records the investigation in one SQLite transaction. Incident holds the facts and recommendation. Evidence holds five timed results. AgentTrace stores the individual tool paths for adaptive runs. Lesson holds the coordinates, revision, approval and reviewed run. Workers never write to storage.
+4. [Store.cs](Store.cs) records the investigation in one SQLite transaction. Incident holds the facts and recommendation. Evidence holds five timed results. AgentTrace stores the individual tool paths for adaptive runs. Lesson holds the coordinates, revision, approval and reviewed run. ReviewedExample pairs a lesson revision with supporting and contradicting examples. Workers never write to storage.
 5. [The Razor page](Pages/Index.cshtml) displays the comparison, thread activity and expandable evidence. [Program.cs](Program.cs) exposes both the console and local web modes.
 
 Open dashboard.sqlite or console.sqlite with a SQLite viewer after a run. To restart, stop the lab and move the corresponding file to a backup folder. Do not commit generated files.
@@ -114,9 +155,9 @@ The ranker chooses among eligible lessons. It cannot recover a check the evidenc
 
 ## Extend it
 
-Change the wait in Today to 299 seconds, then 300. Run the tests and explain why one second affects the recommendation. For a sixth agent, check scheduled start versus actual start. Before adding 12 minutes to a wait, verify the intervals do not overlap. Update the barrier count, worker list, report, tests and diagram together.
+Change the wait in Today to 299 seconds, then 300. Run the tests and explain why one second affects the recommendation. Timing already compares scheduled and actual start. For a sixth agent, investigate file write stalls. Before assigning the missing 12 minutes, check the baseline and exclude intervals that overlap known waits. Update the barrier count, worker list, report, tests and diagram together.
 
-[Decision tests](Checks.cs) exercise approval, missing data, competing signals, boundary cases, thread overlap and rollback. [Web checks](WebChecks.cs) start a temporary server, validate requests and submit the five cases using an isolated store. The test command runs both groups.
+[Decision tests](Checks.cs) exercise approval, missing data, competing signals, boundary cases, thread overlap and rollback. [Web checks](WebChecks.cs) start a temporary server, validate requests and submit four scenarios using an isolated store. The test command also checks agent branches, deadlines, the MCP protocol and token reservations.
 
 See [Contributing](CONTRIBUTING.md), [agent instructions](AGENTS.md), [review roles](docs/REVIEW.md) and [the build workflow](.github/workflows/checks.yml).
 

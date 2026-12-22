@@ -28,11 +28,15 @@ public record Facts(int Minutes, int Baseline, int? WaitSeconds, int? Blocker,
     }
 }
 
-public record Lesson(string Name, double X, double Y, string Advice, int Revision);
+public record Lesson(string Name, double X, double Y, string Advice, int Revision)
+{
+    public ReviewedExample[] Examples { get; init; } = [];
+}
 public record Match(Lesson Lesson, double Score);
 public record Finding(string Agent, int ThreadId, double StartMs, double EndMs, string Detail)
 {
     public AgentTrace? Trace { get; init; }
+    public bool TimedOut { get; init; }
 }
 public record Report(long Id, string Scenario, Facts Facts, Finding[] Evidence,
     Match[] Ranking, string Choice, string Advice)
@@ -52,32 +56,43 @@ public static class Investigation
         return (f.X * lesson.X + f.Y * lesson.Y) / length;
     }
 
-    public static async Task<Report> Run(string scenario, Facts f, Lesson[] approved, bool trace,
-        int waitThresholdSeconds = 300, bool fixedChecks = false)
+    public static Task<Report> Run(string scenario, Facts f, Lesson[] approved, bool trace,
+        int waitThresholdSeconds = 300, bool fixedChecks = false) =>
+        RunCore(scenario, f, approved, trace, waitThresholdSeconds, fixedChecks);
+
+    internal static async Task<Report> RunCore(string scenario, Facts f, Lesson[] approved, bool trace,
+        int waitThresholdSeconds = 300, bool fixedChecks = false,
+        Action<string, CancellationToken>? beforeChecks = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(waitThresholdSeconds);
-        // Dedicated workers make the five managed thread IDs visible in the lesson.
-        using var gate = new Barrier(5);
+        // One shared deadline includes worker startup, the barrier and all reads.
+        var allowance = TimeSpan.FromSeconds(2);
         var clock = Stopwatch.StartNew();
+        var deadline = new CancellationTokenSource(allowance);
+        var token = deadline.Token;
+        var gate = new Barrier(5);
         Task<(T Value, Finding Log)> Agent<T>(string name, Func<T> baseline,
             Func<AgentTrace, T> result, Func<T, string> explain)
         {
             return Task.Factory.StartNew(() =>
             {
-                if (!gate.SignalAndWait(TimeSpan.FromSeconds(10)))
-                    throw new TimeoutException("Workers could not start together.");
+                gate.SignalAndWait(token);
                 double start = clock.Elapsed.TotalMilliseconds;
-                if (trace) Thread.Sleep(100); // Simulated I/O, never used as a benchmark.
+                if (trace) token.WaitHandle.WaitOne(100); // Simulate I/O for the trace.
+                beforeChecks?.Invoke(name, token); // Controlled demonstrations of delayed reads.
+                token.ThrowIfCancellationRequested();
                 var path = fixedChecks ? null : Investigators.Run(name, f, approved,
-                    waitThresholdSeconds: waitThresholdSeconds);
+                    waitThresholdSeconds: waitThresholdSeconds, cancellationToken: token);
                 T value = path is null ? baseline() : result(path);
+                string detail = explain(value);
+                token.ThrowIfCancellationRequested();
                 var log = new Finding(name, Environment.CurrentManagedThreadId,
-                    start, clock.Elapsed.TotalMilliseconds, explain(value)) { Trace = path };
+                    start, clock.Elapsed.TotalMilliseconds, detail) { Trace = path };
                 return (value, log);
-            }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            }, token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         }
 
-        var timing = Agent("Timing", () => f.Minutes - f.Baseline,
+        var timing = Agent<int?>("Timing", () => f.Minutes - f.Baseline,
             path => path.Delay ?? throw new InvalidOperationException("Missing duration."),
             n => $"{f.Minutes} min vs {f.Baseline} min baseline ({n:+0;-0;0} min)");
         var locks = Agent<bool?>("Locks",
@@ -101,15 +116,44 @@ public static class Investigation
             path => path.Matches ?? [],
             list => string.Join(" · ", list.Select(m => $"{m.Lesson.Name} {m.Score:F2}")));
 
-        await Task.WhenAll(timing, locks, plan, load, memory);
-        var (delay, a) = await timing;
-        var (blocked, b) = await locks;
-        var (changed, c) = await plan;
-        var (early, d) = await load;
-        var (ranking, e) = await memory;
+        var all = Task.WhenAll(timing, locks, plan, load, memory);
+        try { await all.WaitAsync(token); }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // Return now even if a tool is still inside a synchronous read.
+        }
+        finally
+        {
+            // A late worker may still touch the barrier or token. Clean up only after it exits.
+            _ = all.ContinueWith(done =>
+            {
+                _ = done.Exception; // Observe any faults that arrived after the cutoff.
+                gate.Dispose();
+                deadline.Dispose();
+            }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        }
+
+        (T Value, Finding Log) Collect<T>(string name, Task<(T Value, Finding Log)> task, T missing)
+        {
+            // A busy runtime can dispatch the timer late. Enforce the monotonic cutoff too.
+            if (task.IsCompletedSuccessfully && task.Result.Log.EndMs <= allowance.TotalMilliseconds)
+                return task.Result;
+            const string reason = "Timed out at the shared two-second deadline.";
+            return (missing, new Finding(name, 0, 0, 0, reason)
+            {
+                TimedOut = true,
+                Trace = new AgentTrace($"Complete the {name} investigation.", [], reason, false)
+            });
+        }
+        var (delay, a) = Collect("Timing", timing, null);
+        var (blocked, b) = Collect("Locks", locks, null);
+        var (changed, c) = Collect("Plan", plan, null);
+        var (early, d) = Collect("Load order", load, null);
+        var (ranking, e) = Collect("Memory", memory, []);
 
         string choice = (delay, blocked, changed, early) switch
         {
+            (null, _, _, _) => "insufficient evidence",
             (<= 0, _, _, _) => "on time",
             (_, true, _, _) => "blocking",
             (_, false, true, true) => "plan",
@@ -119,7 +163,10 @@ public static class Investigation
         string advice = choice switch
         {
             "on time" => "No delay to investigate.",
+            _ when a.TimedOut => "Confirm the runtime and baseline before diagnosing a delay.",
+            _ when b.TimedOut => "Collect the wait duration and owner before drawing a conclusion.",
             "insufficient evidence" => "Collect wait, plan and load timestamps.",
+            _ when e.TimedOut => "The memory lookup timed out. No playbook was applied.",
             _ => match?.Lesson.Advice ?? "Request a DBA review. No approved playbook yet."
         };
         if (choice == "blocking")
@@ -128,7 +175,7 @@ public static class Investigation
                 advice += " The upstream chain is incomplete. Confirm the owner before acting.";
             if (changed == true && early == true)
                 advice += " Then reassess the plan after the wait clears.";
-            double gap = delay - f.WaitSeconds!.Value / 60.0;
+            double gap = delay!.Value - f.WaitSeconds!.Value / 60.0;
             if (gap > 0) advice += $" {gap:0.##} min of delay remain unexplained.";
         }
         return new Report(0, scenario, f, [a, b, c, d, e], ranking, choice, advice);

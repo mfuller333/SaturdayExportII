@@ -28,6 +28,8 @@ jobs:
         run: dotnet run --no-build -c Release -- test
       - name: Compare workload thresholds and conflicting signals
         run: dotnet run --no-build -c Release -- sensitivity
+      - name: Simulate one daily token budget and two hosted price tiers
+        run: dotnet run --no-build -c Release -- budget
       - name: Test the optional ranking lab on the CPU
         run: dotnet run --project cuda -c Release -- --test
       - name: Verify the SQL Server vector example with LocalDB 2025 when available

@@ -23,6 +23,11 @@ public static class WebChecks
         byte[] image = await http.GetByteArrayAsync("/agents.png");
         Check(css.Contains("@media") && image.Length >= 10000 && html.Contains("#report"),
             "Lab home, CSS and artwork");
+        bool Selected(string mode) => html.Contains($"<option value=\"{mode}\" selected=\"selected\"")
+            && Regex.Matches(html, "<option [^>]*selected=").Count == 1;
+        Check(Selected("adaptive") && html.Contains("Investigation mode") &&
+            html.Contains("Compare with fixed checks") && html.Contains("Delay Locks") && html.Contains("Delay Memory"),
+            "One investigation selector defaults to adaptive agents");
         Check(IPAddress.Parse(http.BaseAddress.Host).Equals(IPAddress.Loopback)
             && home.Headers.CacheControl?.NoStore == true && !home.Headers.Contains("Server")
             && home.Headers.GetValues("Content-Security-Policy").Single().Contains("default-src 'none'")
@@ -42,9 +47,13 @@ public static class WebChecks
 
         async Task Reject(int expected, string name, string scenario = "saturday", string? approve = null,
             string? token = null, string? origin = null, string? site = null, string? host = null,
-            string path = "/", bool duplicate = false, bool json = false, bool wrongMethod = false)
+            string path = "/", bool duplicate = false, bool json = false, bool wrongMethod = false,
+            string? mode = "adaptive", string? secondMode = null, string? legacyDelay = null)
         {
             var fields = new List<KeyValuePair<string, string>> { new("scenario", scenario) };
+            if (mode != null) fields.Add(new("mode", mode));
+            if (secondMode != null) fields.Add(new("mode", secondMode));
+            if (legacyDelay != null) fields.Add(new("slow", legacyDelay));
             if (approve != null) fields.Add(new("approve", approve));
             if (duplicate) fields.Add(new("scenario", "both"));
             if (token != "") fields.Add(new("__RequestVerificationToken", token ?? Token()));
@@ -72,18 +81,23 @@ public static class WebChecks
         await Reject(400, "query override", path: "/?approve=true");
         await Reject(400, "invalid approval value", approve: "yes");
         await Reject(400, "wrong case approval", scenario: "today", approve: "true");
+        await Reject(400, "missing investigation mode", mode: null);
+        await Reject(400, "unknown delay target", mode: "Plan");
+        await Reject(400, "duplicate delay", mode: "Memory", secondMode: "Memory");
+        await Reject(400, "fixed checks combined with delay", mode: "fixed", secondMode: "Locks");
+        await Reject(400, "legacy delay override", mode: "fixed", legacyDelay: "Memory");
+        await Reject(400, "approval with a delay", mode: "Locks", approve: "true");
         await Reject(409, "approval before review", approve: "true");
         using var privateStore = await http.GetAsync("/dashboard.sqlite");
         Check(privateStore.StatusCode == HttpStatusCode.NotFound, "Database outside the web root");
 
-        async Task Submit(string scenario, bool approve, string expected, bool fixedChecks = false)
+        async Task Submit(string scenario, bool approve, string expected, string mode = "adaptive")
         {
             var fields = new Dictionary<string, string>
             {
-                ["scenario"] = scenario, ["__RequestVerificationToken"] = Token()
+                ["scenario"] = scenario, ["mode"] = mode, ["__RequestVerificationToken"] = Token()
             };
             if (approve) fields.Add("approve", "true");
-            if (fixedChecks) fields.Add("fixedChecks", "true");
             using var request = new HttpRequestMessage(HttpMethod.Post, "/")
             {
                 Content = new FormUrlEncodedContent(fields)
@@ -93,19 +107,35 @@ public static class WebChecks
             using var response = await http.SendAsync(request);
             response.EnsureSuccessStatusCode();
             html = await response.Content.ReadAsStringAsync();
-            Check(html.Contains(expected) && Regex.Matches(html, "class=\"row\"").Count == 5
-                && Regex.Matches(html, "class=\"agent-trace\"").Count == (fixedChecks ? 0 : 5)
+            Check(Selected(mode) && html.Contains(expected) && Regex.Matches(html, "class=\"row\"").Count == 5
+                && Regex.Matches(html, "class=\"agent-trace\"").Count == (mode == "fixed" ? 0 : 5)
                 && Regex.Matches(html, "<svg class=\"rail\"").Count == 5,
-                $"Web form {scenario} / {expected}");
+                $"Web form {scenario} / {mode} / {expected}");
         }
-        await Submit("saturday", false, "Request a DBA review");
+        // A partial Saturday can suggest the plan, but cannot authorize a reviewed lesson.
+        await Submit("saturday", false, "Lookup timed out", mode: "Memory");
         Check(html.Contains("RUN 1 "), "Rejected submissions created no incidents");
+        Check(html.Contains("Plan regression") && !html.Contains("name=\"approve\""),
+            "Incomplete Saturday keeps the plan finding and hides approval");
+        await Reject(409, "approval after incomplete Saturday", approve: "true");
+        await Submit("saturday", false, "Request a DBA review");
+        Check(html.Contains("name=\"approve\"") && html.Contains("name=\"mode\" value=\"adaptive\""),
+            "Complete Saturday enables approval and preserves mode");
         await Submit("saturday", true, "replay the plan");
         await Submit("today", false, "12 min of delay remain unexplained");
+        Check(html.Contains("When does the closest lesson fit?") && html.Contains("Challenges the check")
+            && html.Contains("Supports the check") && html.Contains("The blocking lesson fits")
+            && html.Contains("5 / 6 tool calls"), "Reviewed examples and a second lead appear in the adaptive report");
         Check(html.Contains("208") && html.Contains("142") && html.Contains("search_reviewed_lessons"),
             "Adaptive mode shows the blocking chain and memory tool");
         await Submit("unknown", false, "Collect wait, plan and load timestamps");
         await Submit("both", false, "reassess the plan");
-        await Submit("today", false, "Fixed checks", fixedChecks: true);
+        await Submit("today", false, "Fixed checks", mode: "fixed");
+        await Submit("today", false, "No playbook was applied", mode: "Memory");
+        Check(html.Contains("4 of five workers returned in time") && html.Contains("12 min")
+            && html.Contains("Lookup timed out") && !html.Contains("<h2>No match</h2>")
+            && html.Contains("local lessons independently") && html.Contains("blocking v1"),
+            "Memory timeout separates an unavailable ranking from a local advisory match");
+        await Submit("saturday", false, "Collect the wait duration", mode: "Locks");
     }
 }

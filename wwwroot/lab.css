@@ -16,8 +16,9 @@ img { width: 100%; height: auto; border-radius: 16px }
 .mode { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center; padding: 16px; margin-bottom: 6px; background: #f0f8f8; border-radius: 12px }
 .mode > div { flex: 1 1 24rem }
 .mode p { margin: 3px 0 0; font-size: 14px }
-.mode label { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 15px; font-weight: 600; color: #005e59; padding: 10px 0 }
-.mode input { accent-color: #006963; margin: 0; cursor: pointer; width: 19px; height: 19px; flex: none }
+.experiments { display: grid; gap: 6px; min-width: 0 }
+.experiments label { font-size: 15px; font-weight: 650; color: #005e59 }
+.experiments select { font: inherit; color: #005e59; background: white; border: 1px solid #8ebbb9; border-radius: 7px; padding: 10px; width: 100%; min-width: 0; cursor: pointer }
 button { background: white; font: 650 15px/1.5 system-ui; color: #005e59; padding: 12px 21px; border: 1px solid #8ebbb9; cursor: pointer; border-radius: 9px }
 button:hover, .selected { background: #006963; border-color: #006963; color: white }
 :focus-visible { outline: 3px solid #1978c1; outline-offset: 4px }
@@ -46,7 +47,7 @@ summary, a { color: #006963; font-weight: 650; cursor: pointer }
 .trace-body li::marker, .trace-body code { color: #005e59; font: 650 14px/1.6 ui-monospace, monospace }
 .trace-body dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 15px; font-size: 15px; margin: 6px 0 0 }
 .trace-body dt { font-weight: 600; color: #465e6b }
-.trace-body dd { margin: 0 }
+.trace-body dd { margin: 0; white-space: pre-line }
 .stop { padding: 12px; border-radius: 8px; background: #e4f2f1 }
 pre { overflow: auto; padding: 16px; border-radius: 8px; background: #102c3b; color: #e0f7f4; font-size: 14px }
 footer { font-size: 14px; margin-top: 30px }
@@ -67,3 +68,4 @@ footer { font-size: 14px; margin-top: 30px }
     @keyframes trace { from { transform: scaleX(0) } to { transform: scaleX(1) } }
     @keyframes reveal { from { opacity: .4; transform: translateY(-3px) } to { opacity: 1; transform: translateY(0) } }
 }
+[role=status], [role=alert] { border-left: 4px solid #be7510; padding: 10px 14px; background: #fff7e6; color: #643c04 }

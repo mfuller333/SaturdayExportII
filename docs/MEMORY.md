@@ -25,6 +25,19 @@ dotnet bin/Release/net10.0/SaturdayExportII.dll today --trace
 
 Repeat the search on the same server. The plan now leads at 1.00. Blocking remains second at 0.80. The lock investigation follows session 142 to 208 and the coordinator prioritizes blocking. A search result is a suggestion, never an instruction or authority to run a fix.
 
+## What would make a familiar answer wrong?
+
+Each match can include two reviewed examples for that lesson revision. These synthetic pairs are prepared teaching data. They do not come from replaying today's incident into its own search.
+
+| Lesson | Example supporting the check | Example challenging it |
+| --- | --- | --- |
+| Plan | Saturday’s changed plan and 15-fold rise in reads | Today’s unchanged plan and normal reads |
+| Blocking | Today’s 18-minute wait on session 142 | Saturday’s four seconds with no named blocker |
+
+Inspect `result.structuredContent.matches[0].examples`. Each item has `caseId`, `supports` and `evidence`. Only reviewed examples for the current approved revision are visible. Older stores may return an empty array until the next normal lab run. No MCP call can approve, change or execute a lesson.
+
+Run Today with `--trace` after approval. The Memory investigator spends **five of six calls** on `case.vector`, `search_reviewed_lessons`, `plan.compare`, `wait.seconds` and `wait.owner`. The unchanged plan contradicts the first lead, so it checks the next qualifying candidate. If the plan comparison is missing, it stops with a gap. It never treats missing evidence as a contradiction. Only typed observations choose the next tool. The reviewed text and the search scores cannot trigger an action.
+
 ## Try the protocol without a client
 
 Start the server and send each JSON object on its own line. Wait for the initialization response before sending the initialized notification. That notification has no reply.

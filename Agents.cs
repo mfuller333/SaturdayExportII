@@ -5,14 +5,14 @@ public record AgentTrace(string Goal, AgentStep[] Steps, string StopReason, bool
 public static class Investigators
 {
     public static AgentTrace Run(string name, Facts facts, Lesson[] approved, int budget = 6,
-        int waitThresholdSeconds = 300)
+        int waitThresholdSeconds = 300, CancellationToken cancellationToken = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(budget);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(budget, 6);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(waitThresholdSeconds);
         ArgumentNullException.ThrowIfNull(facts);
         ArgumentNullException.ThrowIfNull(approved);
-        return new Worker(facts, approved, waitThresholdSeconds).Run(name, budget);
+        return new Worker(facts, approved, waitThresholdSeconds).Run(name, budget, cancellationToken);
     }
 
     // A policy yields exactly one proposed read. The loop checks permission to spend
@@ -42,7 +42,7 @@ public static class Investigators
         private Match[]? matches;
         private string? outcome, gap, context;
 
-        public AgentTrace Run(string name, int budget)
+        public AgentTrace Run(string name, int budget, CancellationToken token)
         {
             var (goal, policy) = name switch
             {
@@ -58,19 +58,26 @@ public static class Investigators
             AgentTrace Stop(string reason, bool complete) =>
                 new(goal, steps.ToArray(), reason, complete, signal, delay, matches, head);
 
+            void Observe(IProbe request)
+            {
+                token.ThrowIfCancellationRequested();
+                steps.Add(request.Read());
+                token.ThrowIfCancellationRequested();
+            }
+
             foreach (var request in policy)
             {
                 if (!seen.Add(request.Tool))
                     return Stop($"Cycle detected at {request.Tool}. Verify the snapshot.", false);
                 if (steps.Count == budget)
                     return Stop($"Read budget exhausted before {request.Tool}.", false);
-                steps.Add(request.Read());
+                Observe(request);
             }
             if (gap != null) return Stop(gap, false);
             // A completed factual finding may request relevant background with a spare step.
             // No lesson text is executed, and lookup results cannot change the signal.
             if (context != null && steps.Count < budget)
-                steps.Add(Search(context).Read());
+                Observe(Search(context));
             return Stop(outcome ?? throw new InvalidOperationException("Policy ended without a result."), true);
         }
 
@@ -216,8 +223,10 @@ public static class Investigators
                 var relevant = items.Where(m => topic == null ||
                     (m.Lesson.Name == topic && m.Score >= 0.70)).ToArray();
                 return relevant.Length == 0 ? "No matching reviewed check."
-                    : "Advisory only · " + string.Join(" · ", relevant.Select(m =>
-                        $"{m.Lesson.Name} v{m.Lesson.Revision} {m.Score:F2}"));
+                    : "Advisory only · " + string.Join("\n", relevant.Select(m =>
+                        $"{m.Lesson.Name} v{m.Lesson.Revision} {m.Score:F2}" +
+                        string.Concat(m.Lesson.Examples.Select(e =>
+                            $"\n{(e.Supports ? "For" : "Against")} ({e.CaseId}) {e.Evidence}"))));
             });
 
         private IEnumerable<IProbe> Memory()
@@ -238,36 +247,53 @@ public static class Investigators
                 outcome = "No match reached the advisory threshold.";
                 yield break;
             }
-            // Select an independent cross-check from a fixed allowlist. Preserve the
-            // original ranking even if the leading candidate fails this check.
-            switch (matches[0].Lesson.Name)
+            // Keep the original ranking. Only a contradiction opens a second lead.
+            // Example text is context. Only observed facts drive these branches.
+            var conflicts = new List<string>();
+            foreach (var candidate in matches.Where(m => m.Score >= 0.70).Take(2))
             {
-                case "plan":
-                    var plan = ComparePlan("Does the leading plan lesson fit the current run?");
-                    yield return plan;
-                    if (plan.Value is null) gap = "Missing plan comparison. Leave the lesson unverified.";
-                    else outcome = plan.Value.Value
-                        ? "The plan changed. Verify reads and load order before using the lesson."
-                        : "The leading plan lesson conflicts with an unchanged plan.";
-                    break;
-                case "blocking":
-                    var wait = Wait($"Does the leading blocking lesson fit a wait of at least {threshold} s?");
-                    yield return wait;
-                    if (wait.Value is null) { gap = "Missing wait evidence for the blocking lesson."; break; }
-                    if (wait.Value < threshold)
-                    {
-                        outcome = "The leading blocking lesson conflicts with a short wait.";
-                        break;
-                    }
-                    var direct = DirectOwner();
-                    yield return direct;
-                    if (direct.Value is null) gap = "Missing direct blocker. Leave the lesson unverified.";
-                    else outcome = "The blocking lesson fits the recorded wait and named blocker.";
-                    break;
-                default:
-                    outcome = "No cross-check is defined for this lesson. Request review.";
-                    break;
+                string previous = conflicts.Count == 0 ? "" : string.Join(" ", conflicts) + " ";
+                switch (candidate.Lesson.Name)
+                {
+                    case "plan":
+                        var plan = ComparePlan(previous + "Does the plan lesson fit the current run?");
+                        yield return plan;
+                        if (plan.Value is null)
+                        {
+                            gap = previous + "Missing plan comparison. Leave the lesson unverified.";
+                            yield break;
+                        }
+                        if (!plan.Value.Value)
+                        {
+                            conflicts.Add("The plan lesson conflicts with an unchanged plan.");
+                            continue;
+                        }
+                        outcome = previous + "The plan changed. Verify reads and load order before using the lesson.";
+                        yield break;
+                    case "blocking":
+                        var wait = Wait(previous + $"Does the blocking lesson fit a wait of at least {threshold} s?");
+                        yield return wait;
+                        if (wait.Value is null)
+                        {
+                            gap = previous + "Missing wait evidence for the blocking lesson.";
+                            yield break;
+                        }
+                        if (wait.Value < threshold)
+                        {
+                            conflicts.Add("The blocking lesson conflicts with a short wait.");
+                            continue;
+                        }
+                        var direct = DirectOwner();
+                        yield return direct;
+                        if (direct.Value is null) gap = previous + "Missing direct blocker. Leave the lesson unverified.";
+                        else outcome = previous + "The blocking lesson fits the recorded wait and named blocker.";
+                        yield break;
+                    default:
+                        gap = previous + "No cross-check is defined for this lesson. Request review.";
+                        yield break;
+                }
             }
+            outcome = string.Join(" ", conflicts) + " No tested lesson fits.";
         }
     }
 }
