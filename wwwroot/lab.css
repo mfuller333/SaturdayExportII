@@ -1,0 +1,44 @@
+* { box-sizing: border-box }
+body { margin: 0; background: #f5f9fb; color: #142a3a; font: 16px/1.55 system-ui, sans-serif }
+main { width: min(94%, 1080px); margin: auto; padding: 24px 0 48px }
+header, .cases { display: flex; flex-wrap: wrap; align-items: center; gap: 12px }
+header { justify-content: space-between; padding-bottom: 16px; border-bottom: 1px solid #ccdbdf }
+header strong { font-size: 21px; letter-spacing: -.04em }
+header span, footer, p { color: #465e6b }
+.intro, .compare, .time, .row { display: grid; align-items: center; gap: 26px }
+.intro { grid-template-columns: 1fr 1.2fr; margin: 32px 0 }
+small { display: block; color: #006d69; font: 700 13px/1.6 ui-monospace, monospace; letter-spacing: .08em }
+h1 { font-size: clamp(32px, 4.4vw, 53px); line-height: 1.05; letter-spacing: -.05em; margin: .25em 0 }
+h2 { margin: 0; line-height: 1.25; letter-spacing: -.035em; font-size: clamp(21px, 3.1vw, 28px) }
+p { margin: 8px 0 18px }
+img { width: 100%; height: auto; border-radius: 16px }
+.card { padding: clamp(16px, 3vw, 28px); margin: 18px 0; border: 1px solid #d4e2e6; border-radius: 17px; background: white }
+button { background: white; font: 650 15px/1.5 system-ui; color: #005e59; padding: 12px 21px; border: 1px solid #8ebbb9; cursor: pointer; border-radius: 9px }
+button:hover, .selected { background: #006963; border-color: #006963; color: white }
+:focus-visible { outline: 3px solid #1978c1; outline-offset: 4px }
+#report { scroll-margin-top: 16px }
+.compare { grid-template-columns: 1fr 1fr; margin: 12px 0 20px }
+.compare p { margin: 0 0 6px }
+.compare > div + div { color: #006963 }
+.time { gap: 0; grid-template-columns: 3fr 2fr; border-radius: 9px; overflow: hidden; background: #e1eef5; text-align: center }
+.time b { padding: 10px }
+.time b:first-child { background: #1263ab; color: white }
+.row { grid-template-columns: 1fr 3fr 2fr; border-top: 1px solid #e1eaf0; padding: 12px 0 }
+.row small { font-size: 11px; color: #537080 }
+.rail { background: #dbeef0; border-radius: 6px; overflow: hidden }
+details { margin-top: 18px }
+summary, a { color: #006963; font-weight: 650; cursor: pointer }
+pre { overflow: auto; padding: 16px; border-radius: 8px; background: #102c3b; color: #e0f7f4; font-size: 14px }
+footer { font-size: 14px; margin-top: 30px }
+@media (max-width: 710px) {
+    .intro, .compare { grid-template-columns: 1fr; gap: 12px }
+    .intro { margin: 22px 0 }
+    .cases button { flex: 1 1 45%; padding: 10px 5px }
+    .row { grid-template-columns: 1fr 2fr; gap: 8px }
+    .rail { grid-column: 1 / -1 }
+    .time b { font-size: 14px }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .rail rect { transform-origin: left; animation: trace 760ms ease-out both }
+    @keyframes trace { from { transform: scaleX(0) } to { transform: scaleX(1) } }
+}

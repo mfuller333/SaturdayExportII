@@ -1,0 +1,141 @@
+@page
+@using System.Globalization
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@inject Store Lab
+@functions {
+    private Report? result;
+    private string? message;
+
+    public async Task OnPostAsync()
+    {
+        var form = await Request.ReadFormAsync();
+        var scenario = form["scenario"].ToString();
+        var approval = form["approve"].ToString();
+        bool validApproval = bool.TryParse(approval, out bool approve);
+        if (Request.Query.Count != 0 || form["scenario"].Count != 1 || form["approve"].Count > 1
+            || scenario is not ("saturday" or "today" or "unknown" or "both")
+            || (form.ContainsKey("approve") && !validApproval)
+            || (approve && scenario != "saturday"))
+        {
+            Response.StatusCode = 400;
+            message = "Choose a valid case. Only Saturday can approve a check.";
+            return;
+        }
+        try
+        {
+            result = await Lab.Run(scenario, approve, trace: true);
+        }
+        catch (ReviewRequiredException ex)
+        {
+            Response.StatusCode = 409;
+            message = ex.Message;
+        }
+    }
+
+    private static string Name(string key) => key switch
+    {
+        "plan" => "Plan regression",
+        "blocking" => "Blocking",
+        "saturday" => "Saturday",
+        "today" => "Today",
+        "unknown" => "Missing evidence",
+        "both" => "Conflicting signals",
+        "on time" => "On time",
+        _ => "Insufficient evidence"
+    };
+}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Five agents, one assistant · Saturday Export</title>
+    <link rel="stylesheet" href="/lab.css">
+</head>
+<body>
+<main id="top">
+    <header><strong>SQL Server Insider</strong><span>Saturday Export &nbsp; / &nbsp; Part II</span></header>
+    <section class="intro">
+        <div>
+            <small>SQL SERVER 2025 &nbsp; / &nbsp; C# LAB</small>
+            <h1>Where did the extra 30 minutes go?</h1>
+            <p>The job ran for 84 minutes. It usually takes 54. Can the assistant tell two identical delays apart?</p>
+        </div>
+        <img src="/agents.png" width="1734" height="907" alt="Five detective cats investigating the same export">
+    </section>
+    <section class="card">
+        <h2>Choose a case</h2>
+        <p>Start with Saturday. Review the findings, approve the diagnostic check, then try Today.</p>
+        <form method="post" class="cases" asp-page="/Index" asp-fragment="report">
+            @foreach (string key in new[] { "saturday", "today", "unknown", "both" })
+            {
+                <button name="scenario" value="@key" class="@(result?.Scenario == key ? "selected" : "")">
+                    @Name(key)
+                </button>
+            }
+        </form>
+    </section>
+    <div id="report">
+    @if (message != null)
+    {
+        <p role="alert">@message</p>
+    }
+    @if (result is Report r)
+    {
+        var first = r.Evidence.Min(e => e.StartMs);
+        var span = Math.Max(1, r.Evidence.Max(e => e.EndMs) - first);
+        var nearest = r.Ranking.First();
+        <section class="card">
+            <small>RUN @r.Id &nbsp; / &nbsp; @Name(r.Scenario)</small>
+            <div class="compare">
+                <div><p>Closest approved vector</p><h2>@Name(nearest.Lesson.Name) · @nearest.Score.ToString("F2")</h2></div>
+                <div><p>Investigate first</p><h2>@Name(r.Choice)</h2></div>
+            </div>
+            <p>@r.Advice</p>
+            @if (r.Choice == "blocking" && r.Facts.WaitSeconds == 1080)
+            {
+                <div class="time"><b>18 min on locks</b><b>12 min unexplained</b></div>
+            }
+        </section>
+        <section class="card">
+            <h2>Five parallel checks</h2>
+            <p>All five worker intervals overlap for @r.Overlap.ToString("F1") ms. Each includes 100 ms of simulated I/O.</p>
+            @foreach (var e in r.Evidence)
+            {
+                string offset = ((e.StartMs - first) / span * 100).ToString("F2", CultureInfo.InvariantCulture);
+                string length = ((e.EndMs - e.StartMs) / span * 100).ToString("F2", CultureInfo.InvariantCulture);
+                <div class="row">
+                    <div><strong>@e.Agent</strong><small>THREAD @e.ThreadId</small></div>
+                    <div>@e.Detail</div>
+                    <svg class="rail" aria-hidden="true" width="100%" height="10" viewBox="0 0 100 10"
+                         preserveAspectRatio="none">
+                        <rect x="@offset" width="@length" height="10" rx="2" fill="#008d83" />
+                    </svg>
+                </div>
+            }
+            <details>
+                <summary>Inspect the recorded evidence</summary>
+                <pre>@System.Text.Json.JsonSerializer.Serialize(r, new System.Text.Json.JsonSerializerOptions { WriteIndented = true })</pre>
+            </details>
+        </section>
+        @if (r.Scenario == "saturday" && r.Ranking.All(m => m.Lesson.Name != "plan"))
+        {
+            <section class="card">
+                <h2>Keep this check for next time?</h2>
+                <p>Check load order and replay the plan on a test copy. Approval saves this diagnostic suggestion locally. It never runs a fix.</p>
+                <form method="post" asp-page="/Index" asp-fragment="report">
+                    <input type="hidden" name="scenario" value="saturday">
+                    <button class="selected" name="approve" value="true">Approve Saturday’s check and rerun</button>
+                </form>
+            </section>
+        }
+        else
+        {
+            <a href="#top">Choose another case ↑</a>
+        }
+    }
+    </div>
+    <footer>Michael Fuller &nbsp; · &nbsp; Synthetic evidence &nbsp; · &nbsp; Local SQLite storage</footer>
+</main>
+</body>
+</html>

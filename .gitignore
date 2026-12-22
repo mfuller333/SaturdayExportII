@@ -1,0 +1,15 @@
+bin/
+obj/
+*.sqlite*
+*.user
+.vs/
+*.db
+*.db-*
+.env
+.env.*
+*.pfx
+*.key
+*.pem
+*.log
+*.zip
+publish/

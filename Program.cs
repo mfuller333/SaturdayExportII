@@ -1,0 +1,125 @@
+using System.Net;
+using Microsoft.AspNetCore.DataProtection;
+
+bool testing = args is ["test"];
+if (testing) await Checks.Run();
+
+if (!testing && args.Length > 0)
+{
+    if (args[0] is not ("saturday" or "today" or "unknown" or "both")
+        || args.Skip(1).Any(a => a is not ("--approve" or "--trace")))
+    {
+        Console.Error.WriteLine("Use saturday|today|unknown|both [--trace] [--approve], test, or no arguments for the UI.");
+        Environment.ExitCode = 2;
+        return;
+    }
+    try
+    {
+        var report = await new Store("console.sqlite").Run(
+            args[0], args.Contains("--approve"), args.Contains("--trace"));
+        foreach (var item in report.Evidence)
+            Console.WriteLine($"{item.Agent,-12} Thread {item.ThreadId,3}   {item.Detail}");
+        if (args.Contains("--trace"))
+            Console.WriteLine($"Overlap {report.Overlap:F1} ms including simulated I/O");
+        Console.WriteLine($"Vector-only: {report.Ranking.FirstOrDefault()?.Lesson.Name ?? "none"}");
+        Console.WriteLine($"Investigate first: {report.Choice}");
+        Console.WriteLine($"Recommendation: {report.Advice}");
+    }
+    catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+    {
+        Console.Error.WriteLine(e.Message);
+        Environment.ExitCode = 2;
+    }
+    return;
+}
+
+var builder = WebApplication.CreateBuilder();
+builder.WebHost.ConfigureKestrel(server =>
+{
+    server.Listen(IPAddress.Loopback, testing ? 0 : 8765);
+    server.AddServerHeader = false;
+    server.Limits.MaxRequestBodySize = 8192;
+});
+// Only the current process needs to read the lab's antiforgery tokens.
+builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
+builder.Services.AddAntiforgery(options =>
+{
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.SuppressXFrameOptionsHeader = true; // DENY is applied to every response below.
+});
+builder.Services.AddRazorPages();
+string path = testing ? Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.sqlite") : "dashboard.sqlite";
+builder.Services.AddSingleton(new Store(path));
+var app = builder.Build();
+app.UseExceptionHandler(handler => handler.Run(async context =>
+{
+    context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+    await context.Response.WriteAsync("Unable to complete the lab. Check the local console.");
+}));
+app.Use(async (context, next) =>
+{
+    var request = context.Request;
+    context.Response.OnStarting(() =>
+    {
+        var headers = context.Response.Headers;
+        headers.CacheControl = "no-store";
+        headers.XFrameOptions = "DENY";
+        headers.XContentTypeOptions = "nosniff";
+        headers["Referrer-Policy"] = "same-origin";
+        headers["Cross-Origin-Resource-Policy"] = "same-origin";
+        headers.ContentSecurityPolicy = "default-src 'none'; style-src 'self'; img-src 'self'; " +
+            "base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
+        return Task.CompletedTask;
+    });
+    string host = $"127.0.0.1:{context.Connection.LocalPort}";
+    if (!IPAddress.Loopback.Equals(context.Connection.RemoteIpAddress) || request.Host.Value != host)
+    {
+        context.Response.StatusCode = StatusCodes.Status400BadRequest;
+        return;
+    }
+    if (HttpMethods.IsPost(request.Method))
+    {
+        if (request.ContentLength > 8192)
+        {
+            context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
+            context.Response.Headers.Connection = "close";
+            return;
+        }
+        if ((request.Headers.TryGetValue("Origin", out var origin) && origin.ToString() != $"http://{host}")
+            || (request.Headers.TryGetValue("Sec-Fetch-Site", out var site) && site.ToString() != "same-origin"))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+        if (!string.Equals(request.ContentType?.Split(';')[0].Trim(),
+            "application/x-www-form-urlencoded", StringComparison.OrdinalIgnoreCase))
+        {
+            context.Response.StatusCode = StatusCodes.Status415UnsupportedMediaType;
+            return;
+        }
+    }
+    else if (!HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method))
+    {
+        context.Response.StatusCode = StatusCodes.Status405MethodNotAllowed;
+        context.Response.Headers.Allow = "GET, HEAD, POST";
+        return;
+    }
+    await next();
+});
+app.UseStaticFiles();
+app.MapRazorPages();
+if (testing)
+{
+    try
+    {
+        await app.StartAsync();
+        await WebChecks.Run(app.Urls.Single());
+    }
+    finally
+    {
+        await app.StopAsync();
+        File.Delete(path);
+    }
+}
+else app.Run();

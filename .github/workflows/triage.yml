@@ -1,0 +1,28 @@
+name: Route lab issues
+on:
+  issues:
+    types: [opened, reopened]
+permissions:
+  issues: write
+jobs:
+  route:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Apply initial labels without executing issue content
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const issue = context.payload.issue;
+            const prefix = /^\[(Bug|Enhancement|Lesson|Agent)\](?:\s|$)/.exec(issue.title)?.[1];
+            const route = new Map([
+              ['Bug', 'bug'],
+              ['Enhancement', 'enhancement'],
+              ['Lesson', 'lesson-review'],
+              ['Agent', 'agent-proposal']
+            ]);
+            await github.rest.issues.addLabels({
+              ...context.repo,
+              issue_number: issue.number,
+              labels: ['needs-triage', ...(route.has(prefix) ? [route.get(prefix)] : [])]
+            });

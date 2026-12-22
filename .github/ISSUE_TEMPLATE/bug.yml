@@ -1,0 +1,25 @@
+name: Reproduce an incorrect finding
+description: Report a reproducible problem with a synthetic incident.
+title: "[Bug] "
+body:
+  - type: dropdown
+    id: scenario
+    attributes:
+      label: Case
+      options: [Saturday, Today, Missing evidence, Conflicting signals, Other synthetic case]
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps and environment
+      description: Include OS, .NET version, approval state and steps. Exclude real incident data and credentials.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Expected and actual findings
+      description: List the observed signal, recommendation and remaining unexplained time.
+    validations:
+      required: true
