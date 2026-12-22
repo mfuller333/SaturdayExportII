@@ -16,7 +16,7 @@ This C# lab sends one synthetic SQL Server incident to five workers. The assista
 
 ## Windows download
 
-1. Open the [latest successful main build](https://github.com/mfuller333/SaturdayExportII/actions/workflows/checks.yml?query=branch%3Amain+is%3Asuccess) and select **SaturdayExportII-win-x64** under **Artifacts**. Sign in with repository access. Each build stays available for 14 days.
+1. Open the [latest successful main build](https://github.com/mfuller333/SaturdayExportII/actions/workflows/checks.yml?query=branch%3Amain+status%3Asuccess) and select **SaturdayExportII-win-x64** under **Artifacts**. Sign in with repository access. Each build stays available for 14 days.
 2. Extract the whole ZIP into a writable folder. Run **SaturdayExportII.exe** on Windows x64. The package includes the .NET runtime.
 3. Open `http://127.0.0.1:8765/` in your browser and choose **Saturday**. Press Ctrl+C in the console when you finish.
 

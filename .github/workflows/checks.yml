@@ -26,6 +26,36 @@ jobs:
         run: dotnet build -c Release --no-restore -warnaserror
       - name: Run decision, storage and HTTP checks
         run: dotnet run --no-build -c Release -- test
+      - name: Verify the SQL Server vector example with LocalDB 2025 when available
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $local = Get-Command SqlLocalDB.exe -ErrorAction SilentlyContinue
+          if (!$local) {
+            Write-Host '::notice::LocalDB unavailable. The optional SQL exercise was skipped.'
+            return
+          }
+          $versions = & $local.Source versions
+          Write-Host $versions
+          if (-not ($versions -match '17\.0|2025')) {
+            Write-Host '::notice::LocalDB 2025 unavailable. The optional SQL exercise was skipped.'
+            return
+          }
+          & $local.Source create ExportLab 17.0 -s
+          if ($LASTEXITCODE -ne 0) { throw 'LocalDB creation failed.' }
+          try {
+            $connection = 'Server=(localdb)\ExportLab;Database=tempdb;Integrated Security=True;Encrypt=False'
+            $rows = @(Invoke-Sqlcmd -ConnectionString $connection -InputFile Vector.sql -AbortOnError -DisableCommands -DisableVariables)
+            if ($rows.Count -ne 2 -or $rows[0].LessonName -ne 'plan' -or $rows[1].LessonName -ne 'blocking' -or
+                [math]::Abs($rows[0].Similarity - 1.0) -gt 0.00001 -or [math]::Abs($rows[1].Similarity - 0.8) -gt 0.00001) {
+              throw 'Unexpected nearest lesson or similarity.'
+            }
+            Write-Host 'PASS SQL Server 2025 ranks plan at 1.00 and blocking at 0.80.'
+          } finally {
+            & $local.Source stop ExportLab
+            & $local.Source delete ExportLab
+          }
       - name: Package and test the self-contained Windows lab
         if: runner.os == 'Windows' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         shell: pwsh
