@@ -1,0 +1,1104 @@
+{
+  "saturday": {
+    "choice": "plan",
+    "advice": "Request a DBA review. No approved playbook yet.",
+    "agents": [
+      {
+        "name": "Timing",
+        "detail": "84 min vs 54 min baseline (\u002B30 min)",
+        "goal": "Separate runtime overrun from start slippage.",
+        "stop": "Start gap 0 min, runtime gap 30 min, synthetic finish gap 30 min.",
+        "steps": [
+          {
+            "tool": "run.duration",
+            "reason": "Measure this run independently of its schedule.",
+            "observation": "84 min elapsed"
+          },
+          {
+            "tool": "run.baseline",
+            "reason": "Compare with the usual duration.",
+            "observation": "54 min expected"
+          },
+          {
+            "tool": "schedule.start",
+            "reason": "Check the planned start on the same day.",
+            "observation": "05:00 (synthetic)"
+          },
+          {
+            "tool": "run.start",
+            "reason": "Check whether the job also started late.",
+            "observation": "05:00 (synthetic)"
+          },
+          {
+            "tool": "search_reviewed_lessons",
+            "reason": "Look for advisory context about timing after collecting evidence.",
+            "observation": "No matching reviewed check."
+          }
+        ]
+      },
+      {
+        "name": "Locks",
+        "detail": "4 seconds, no named blocker",
+        "goal": "Verify a material wait and follow its owners.",
+        "stop": "Wait below threshold. No owner lookup needed.",
+        "steps": [
+          {
+            "tool": "wait.seconds",
+            "reason": "Compare the recorded wait with 300 s.",
+            "observation": "4 s"
+          }
+        ]
+      },
+      {
+        "name": "Plan",
+        "detail": "Changed plan, 18,000,000 reads",
+        "goal": "Check changed plans for an unusual read count.",
+        "stop": "Changed plan with at least five times the reads.",
+        "steps": [
+          {
+            "tool": "query.reads",
+            "reason": "Require an observed logical read count.",
+            "observation": "18,000,000 reads"
+          },
+          {
+            "tool": "plan.compare",
+            "reason": "Determine whether the plan changed.",
+            "observation": "Changed"
+          },
+          {
+            "tool": "query.baseline",
+            "reason": "A changed plan needs a fivefold rise in reads.",
+            "observation": "1,200,000 usual reads"
+          },
+          {
+            "tool": "search_reviewed_lessons",
+            "reason": "Look for advisory context about plan after collecting evidence.",
+            "observation": "No matching reviewed check."
+          }
+        ]
+      },
+      {
+        "name": "Load order",
+        "detail": "Statistics before load",
+        "goal": "Determine whether statistics preceded the load.",
+        "stop": "Statistics preceded the load. This alone cannot establish a plan regression.",
+        "steps": [
+          {
+            "tool": "load.stats_order",
+            "reason": "Compare statistics timing with the load.",
+            "observation": "Before load"
+          },
+          {
+            "tool": "plan.compare",
+            "reason": "Early statistics warrant checking plan context.",
+            "observation": "Changed"
+          },
+          {
+            "tool": "search_reviewed_lessons",
+            "reason": "Look for advisory context about plan after collecting evidence.",
+            "observation": "No matching reviewed check."
+          }
+        ]
+      },
+      {
+        "name": "Memory",
+        "detail": "blocking 0.80",
+        "goal": "Find approved checks related to this case.",
+        "stop": "The blocking lesson conflicts with a short wait. No tested lesson fits.",
+        "steps": [
+          {
+            "tool": "case.vector",
+            "reason": "Require a finite, nonzero query before searching.",
+            "observation": "[1, 0]"
+          },
+          {
+            "tool": "search_reviewed_lessons",
+            "reason": "Rank approved checks by cosine similarity.",
+            "observation": "Advisory only \u00B7 blocking v1 0.80\nFor (today) The export waited 18 minutes on session 142. Inspect the lock chain.\nAgainst (saturday) The wait lasted four seconds and no blocker was identified."
+          },
+          {
+            "tool": "wait.seconds",
+            "reason": "Does the blocking lesson fit a wait of at least 300 s?",
+            "observation": "4 s"
+          }
+        ]
+      }
+    ]
+  },
+  "approved": {
+    "choice": "plan",
+    "advice": "Check load order and replay the plan on a test copy.",
+    "agents": [
+      {
+        "name": "Timing",
+        "detail": "84 min vs 54 min baseline (\u002B30 min)",
+        "goal": "Separate runtime overrun from start slippage.",
+        "stop": "Start gap 0 min, runtime gap 30 min, synthetic finish gap 30 min.",
+        "steps": [
+          {
+            "tool": "run.duration",
+            "reason": "Measure this run independently of its schedule.",
+            "observation": "84 min elapsed"
+          },
+          {
+            "tool": "run.baseline",
+            "reason": "Compare with the usual duration.",
+            "observation": "54 min expected"
+          },
+          {
+            "tool": "schedule.start",
+            "reason": "Check the planned start on the same day.",
+            "observation": "05:00 (synthetic)"
+          },
+          {
+            "tool": "run.start",
+            "reason": "Check whether the job also started late.",
+            "observation": "05:00 (synthetic)"
+          },
+          {
+            "tool": "search_reviewed_lessons",
+            "reason": "Look for advisory context about timing after collecting evidence.",
+            "observation": "No matching reviewed check."
+          }
+        ]
+      },
+      {
+        "name": "Locks",
+        "detail": "4 seconds, no named blocker",
+        "goal": "Verify a material wait and follow its owners.",
+        "stop": "Wait below threshold. No owner lookup needed.",
+        "steps": [
+          {
+            "tool": "wait.seconds",
+            "reason": "Compare the recorded wait with 300 s.",
+            "observation": "4 s"
+          }
+        ]
+      },
+      {
+        "name": "Plan",
+        "detail": "Changed plan, 18,000,000 reads",
+        "goal": "Check changed plans for an unusual read count.",
+        "stop": "Changed plan with at least five times the reads.",
+        "steps": [
+          {
+            "tool": "query.reads",
+            "reason": "Require an observed logical read count.",
+            "observation": "18,000,000 reads"
+          },
+          {
+            "tool": "plan.compare",
+            "reason": "Determine whether the plan changed.",
+            "observation": "Changed"
+          },
+          {
+            "tool": "query.baseline",
+            "reason": "A changed plan needs a fivefold rise in reads.",
+            "observation": "1,200,000 usual reads"
+          },
+          {
+            "tool": "search_reviewed_lessons",
+            "reason": "Look for advisory context about plan after collecting evidence.",
+            "observation": "Advisory only \u00B7 plan v1 1.00\nFor (saturday) The plan changed and reads rose from 1.2M to 18M. Check the plan and load order.\nAgainst (today) The plan stayed the same and reads held at 1.2M. Look for other evidence."
+          }
+        ]
+      },
+      {
+        "name": "Load order",
+        "detail": "Statistics before load",
+        "goal": "Determine whether statistics preceded the load.",
+        "stop": "Statistics preceded the load. This alone cannot establish a plan regression.",
+        "steps": [
+          {
+            "tool": "load.stats_order",
+            "reason": "Compare statistics timing with the load.",
+            "observation": "Before load"
+          },
+          {
+            "tool": "plan.compare",
+            "reason": "Early statistics warrant checking plan context.",
+            "observation": "Changed"
+          },
+          {
+            "tool": "search_reviewed_lessons",
+            "reason": "Look for advisory context about plan after collecting evidence.",
+            "observation": "Advisory only \u00B7 plan v1 1.00\nFor (saturday) The plan changed and reads rose from 1.2M to 18M. Check the plan and load order.\nAgainst (today) The plan stayed the same and reads held at 1.2M. Look for other evidence."
+          }
+        ]
+      },
+      {
+        "name": "Memory",
+        "detail": "plan 1.00 \u00B7 blocking 0.80",
+        "goal": "Find approved checks related to this case.",
+        "stop": "The plan changed. Verify reads and load order before using the lesson.",
+        "steps": [
+          {
+            "tool": "case.vector",
+            "reason": "Require a finite, nonzero query before searching.",
+            "observation": "[1, 0]"
+          },
+          {
+            "tool": "search_reviewed_lessons",
+            "reason": "Rank approved checks by cosine similarity.",
+            "observation": "Advisory only \u00B7 plan v1 1.00\nFor (saturday) The plan changed and reads rose from 1.2M to 18M. Check the plan and load order.\nAgainst (today) The plan stayed the same and reads held at 1.2M. Look for other evidence.\nblocking v1 0.80\nFor (today) The export waited 18 minutes on session 142. Inspect the lock chain.\nAgainst (saturday) The wait lasted four seconds and no blocker was identified."
+          },
+          {
+            "tool": "plan.compare",
+            "reason": "Does the plan lesson fit the current run?",
+            "observation": "Changed"
+          }
+        ]
+      }
+    ]
+  },
+  "today": {
+    "choice": "blocking",
+    "advice": "Inspect the lock owner and transaction age. 12 min of delay remain unexplained.",
+    "agents": [
+      {
+        "name": "Timing",
+        "detail": "84 min vs 54 min baseline (\u002B30 min)",
+        "goal": "Separate runtime overrun from start slippage.",
+        "stop": "Start gap 0 min, runtime gap 30 min, synthetic finish gap 30 min.",
+        "steps": [
+          {
+            "tool": "run.duration",
+            "reason": "Measure this run independently of its schedule.",
+            "observation": "84 min elapsed"
+          },
+          {
+            "tool": "run.baseline",
+            "reason": "Compare with the usual duration.",
+            "observation": "54 min expected"
+          },
+          {
+            "tool": "schedule.start",
+            "reason": "Check the planned start on the same day.",
+            "observation": "05:00 (synthetic)"
+          },
+          {
+            "tool": "run.start",
+            "reason": "Check whether the job also started late.",
+            "observation": "05:00 (synthetic)"
+          },
+          {
+            "tool": "search_reviewed_lessons",
+            "reason": "Look for advisory context about timing after collecting evidence.",
+            "observation": "No matching reviewed check."
+          }
+        ]
+      },
+      {
+        "name": "Locks",
+        "detail": "Session 142 blocked the export for 1080 seconds",
+        "goal": "Verify a material wait and follow its owners.",
+        "stop": "Chain ends at synthetic session 208.",
+        "steps": [
+          {
+            "tool": "wait.seconds",
+            "reason": "Compare the recorded wait with 300 s.",
+            "observation": "1080 s"
+          },
+          {
+            "tool": "wait.owner",
+            "reason": "A material wait needs a named direct blocker.",
+            "observation": "Session 142"
+          },
+          {
+            "tool": "session[142]",
+            "reason": "Check whether this owner also waits.",
+            "observation": "Synthetic owner waits on session 208"
+          },
+          {
+            "tool": "session[208]",
+            "reason": "Check whether this owner also waits.",
+            "observation": "Synthetic head of chain"
+          },
+          {
+            "tool": "search_reviewed_lessons",
+            "reason": "Look for advisory context about blocking after collecting evidence.",
+            "observation": "Advisory only \u00B7 blocking v1 0.80\nFor (today) The export waited 18 minutes on session 142. Inspect the lock chain.\nAgainst (saturday) The wait lasted four seconds and no blocker was identified."
+          }
+        ]
+      },
+      {
+        "name": "Plan",
+        "detail": "Same plan, 1,200,000 reads",
+        "goal": "Check changed plans for an unusual read count.",
+        "stop": "Plan unchanged. No changed-plan check needed.",
+        "steps": [
+          {
+            "tool": "query.reads",
+            "reason": "Require an observed logical read count.",
+            "observation": "1,200,000 reads"
+          },
+          {
+            "tool": "plan.compare",
+            "reason": "Determine whether the plan changed.",
+            "observation": "Unchanged"
+          }
+        ]
+      },
+      {
+        "name": "Load order",
+        "detail": "Statistics after load",
+        "goal": "Determine whether statistics preceded the load.",
+        "stop": "Statistics followed the load.",
+        "steps": [
+          {
+            "tool": "load.stats_order",
+            "reason": "Compare statistics timing with the load.",
+            "observation": "After load"
+          }
+        ]
+      },
+      {
+        "name": "Memory",
+        "detail": "plan 1.00 \u00B7 blocking 0.80",
+        "goal": "Find approved checks related to this case.",
+        "stop": "The plan lesson conflicts with an unchanged plan. The blocking lesson fits the recorded wait and named blocker.",
+        "steps": [
+          {
+            "tool": "case.vector",
+            "reason": "Require a finite, nonzero query before searching.",
+            "observation": "[1, 0]"
+          },
+          {
+            "tool": "search_reviewed_lessons",
+            "reason": "Rank approved checks by cosine similarity.",
+            "observation": "Advisory only \u00B7 plan v1 1.00\nFor (saturday) The plan changed and reads rose from 1.2M to 18M. Check the plan and load order.\nAgainst (today) The plan stayed the same and reads held at 1.2M. Look for other evidence.\nblocking v1 0.80\nFor (today) The export waited 18 minutes on session 142. Inspect the lock chain.\nAgainst (saturday) The wait lasted four seconds and no blocker was identified."
+          },
+          {
+            "tool": "plan.compare",
+            "reason": "Does the plan lesson fit the current run?",
+            "observation": "Unchanged"
+          },
+          {
+            "tool": "wait.seconds",
+            "reason": "The plan lesson conflicts with an unchanged plan. Does the blocking lesson fit a wait of at least 300 s?",
+            "observation": "1080 s"
+          },
+          {
+            "tool": "wait.owner",
+            "reason": "A material wait needs a named direct blocker.",
+            "observation": "Session 142"
+          }
+        ]
+      }
+    ]
+  },
+  "unknown": {
+    "choice": "insufficient evidence",
+    "advice": "Collect wait, plan and load timestamps.",
+    "agents": [
+      {
+        "name": "Timing",
+        "detail": "84 min vs 54 min baseline (\u002B30 min)",
+        "goal": "Separate runtime overrun from start slippage.",
+        "stop": "Start gap 0 min, runtime gap 30 min, synthetic finish gap 30 min.",
+        "steps": [
+          {
+            "tool": "run.duration",
+            "reason": "Measure this run independently of its schedule.",
+            "observation": "84 min elapsed"
+          },
+          {
+            "tool": "run.baseline",
+            "reason": "Compare with the usual duration.",
+            "observation": "54 min expected"
+          },
+          {
+            "tool": "schedule.start",
+            "reason": "Check the planned start on the same day.",
+            "observation": "05:00 (synthetic)"
+          },
+          {
+            "tool": "run.start",
+            "reason": "Check whether the job also started late.",
+            "observation": "05:00 (synthetic)"
+          },
+          {
+            "tool": "search_reviewed_lessons",
+            "reason": "Look for advisory context about timing after collecting evidence.",
+            "observation": "No matching reviewed check."
+          }
+        ]
+      },
+      {
+        "name": "Locks",
+        "detail": "Missing wait data",
+        "goal": "Verify a material wait and follow its owners.",
+        "stop": "Missing wait sample. Request a fresh capture.",
+        "steps": [
+          {
+            "tool": "wait.seconds",
+            "reason": "Compare the recorded wait with 300 s.",
+            "observation": "Missing wait sample"
+          }
+        ]
+      },
+      {
+        "name": "Plan",
+        "detail": "Missing plan or reads",
+        "goal": "Check changed plans for an unusual read count.",
+        "stop": "Missing read count.",
+        "steps": [
+          {
+            "tool": "query.reads",
+            "reason": "Require an observed logical read count.",
+            "observation": "Missing read count"
+          }
+        ]
+      },
+      {
+        "name": "Load order",
+        "detail": "Missing load time",
+        "goal": "Determine whether statistics preceded the load.",
+        "stop": "Missing load order. Request both timestamps.",
+        "steps": [
+          {
+            "tool": "load.stats_order",
+            "reason": "Compare statistics timing with the load.",
+            "observation": "Missing order"
+          }
+        ]
+      },
+      {
+        "name": "Memory",
+        "detail": "plan 1.00 \u00B7 blocking 0.80",
+        "goal": "Find approved checks related to this case.",
+        "stop": "Missing plan comparison. Leave the lesson unverified.",
+        "steps": [
+          {
+            "tool": "case.vector",
+            "reason": "Require a finite, nonzero query before searching.",
+            "observation": "[1, 0]"
+          },
+          {
+            "tool": "search_reviewed_lessons",
+            "reason": "Rank approved checks by cosine similarity.",
+            "observation": "Advisory only \u00B7 plan v1 1.00\nFor (saturday) The plan changed and reads rose from 1.2M to 18M. Check the plan and load order.\nAgainst (today) The plan stayed the same and reads held at 1.2M. Look for other evidence.\nblocking v1 0.80\nFor (today) The export waited 18 minutes on session 142. Inspect the lock chain.\nAgainst (saturday) The wait lasted four seconds and no blocker was identified."
+          },
+          {
+            "tool": "plan.compare",
+            "reason": "Does the plan lesson fit the current run?",
+            "observation": "Missing"
+          }
+        ]
+      }
+    ]
+  },
+  "both": {
+    "choice": "blocking",
+    "advice": "Inspect the lock owner and transaction age. Then reassess the plan after the wait clears. 12 min of delay remain unexplained.",
+    "agents": [
+      {
+        "name": "Timing",
+        "detail": "84 min vs 54 min baseline (\u002B30 min)",
+        "goal": "Separate runtime overrun from start slippage.",
+        "stop": "Start gap 0 min, runtime gap 30 min, synthetic finish gap 30 min.",
+        "steps": [
+          {
+            "tool": "run.duration",
+            "reason": "Measure this run independently of its schedule.",
+            "observation": "84 min elapsed"
+          },
+          {
+            "tool": "run.baseline",
+            "reason": "Compare with the usual duration.",
+            "observation": "54 min expected"
+          },
+          {
+            "tool": "schedule.start",
+            "reason": "Check the planned start on the same day.",
+            "observation": "05:00 (synthetic)"
+          },
+          {
+            "tool": "run.start",
+            "reason": "Check whether the job also started late.",
+            "observation": "05:00 (synthetic)"
+          },
+          {
+            "tool": "search_reviewed_lessons",
+            "reason": "Look for advisory context about timing after collecting evidence.",
+            "observation": "No matching reviewed check."
+          }
+        ]
+      },
+      {
+        "name": "Locks",
+        "detail": "Session 142 blocked the export for 1080 seconds",
+        "goal": "Verify a material wait and follow its owners.",
+        "stop": "Chain ends at synthetic session 208.",
+        "steps": [
+          {
+            "tool": "wait.seconds",
+            "reason": "Compare the recorded wait with 300 s.",
+            "observation": "1080 s"
+          },
+          {
+            "tool": "wait.owner",
+            "reason": "A material wait needs a named direct blocker.",
+            "observation": "Session 142"
+          },
+          {
+            "tool": "session[142]",
+            "reason": "Check whether this owner also waits.",
+            "observation": "Synthetic owner waits on session 208"
+          },
+          {
+            "tool": "session[208]",
+            "reason": "Check whether this owner also waits.",
+            "observation": "Synthetic head of chain"
+          },
+          {
+            "tool": "search_reviewed_lessons",
+            "reason": "Look for advisory context about blocking after collecting evidence.",
+            "observation": "Advisory only \u00B7 blocking v1 0.80\nFor (today) The export waited 18 minutes on session 142. Inspect the lock chain.\nAgainst (saturday) The wait lasted four seconds and no blocker was identified."
+          }
+        ]
+      },
+      {
+        "name": "Plan",
+        "detail": "Changed plan, 18,000,000 reads",
+        "goal": "Check changed plans for an unusual read count.",
+        "stop": "Changed plan with at least five times the reads.",
+        "steps": [
+          {
+            "tool": "query.reads",
+            "reason": "Require an observed logical read count.",
+            "observation": "18,000,000 reads"
+          },
+          {
+            "tool": "plan.compare",
+            "reason": "Determine whether the plan changed.",
+            "observation": "Changed"
+          },
+          {
+            "tool": "query.baseline",
+            "reason": "A changed plan needs a fivefold rise in reads.",
+            "observation": "1,200,000 usual reads"
+          },
+          {
+            "tool": "search_reviewed_lessons",
+            "reason": "Look for advisory context about plan after collecting evidence.",
+            "observation": "Advisory only \u00B7 plan v1 1.00\nFor (saturday) The plan changed and reads rose from 1.2M to 18M. Check the plan and load order.\nAgainst (today) The plan stayed the same and reads held at 1.2M. Look for other evidence."
+          }
+        ]
+      },
+      {
+        "name": "Load order",
+        "detail": "Statistics before load",
+        "goal": "Determine whether statistics preceded the load.",
+        "stop": "Statistics preceded the load. This alone cannot establish a plan regression.",
+        "steps": [
+          {
+            "tool": "load.stats_order",
+            "reason": "Compare statistics timing with the load.",
+            "observation": "Before load"
+          },
+          {
+            "tool": "plan.compare",
+            "reason": "Early statistics warrant checking plan context.",
+            "observation": "Changed"
+          },
+          {
+            "tool": "search_reviewed_lessons",
+            "reason": "Look for advisory context about plan after collecting evidence.",
+            "observation": "Advisory only \u00B7 plan v1 1.00\nFor (saturday) The plan changed and reads rose from 1.2M to 18M. Check the plan and load order.\nAgainst (today) The plan stayed the same and reads held at 1.2M. Look for other evidence."
+          }
+        ]
+      },
+      {
+        "name": "Memory",
+        "detail": "plan 1.00 \u00B7 blocking 0.80",
+        "goal": "Find approved checks related to this case.",
+        "stop": "The plan changed. Verify reads and load order before using the lesson.",
+        "steps": [
+          {
+            "tool": "case.vector",
+            "reason": "Require a finite, nonzero query before searching.",
+            "observation": "[1, 0]"
+          },
+          {
+            "tool": "search_reviewed_lessons",
+            "reason": "Rank approved checks by cosine similarity.",
+            "observation": "Advisory only \u00B7 plan v1 1.00\nFor (saturday) The plan changed and reads rose from 1.2M to 18M. Check the plan and load order.\nAgainst (today) The plan stayed the same and reads held at 1.2M. Look for other evidence.\nblocking v1 0.80\nFor (today) The export waited 18 minutes on session 142. Inspect the lock chain.\nAgainst (saturday) The wait lasted four seconds and no blocker was identified."
+          },
+          {
+            "tool": "plan.compare",
+            "reason": "Does the plan lesson fit the current run?",
+            "observation": "Changed"
+          }
+        ]
+      }
+    ]
+  },
+  "below": {
+    "choice": "insufficient evidence",
+    "advice": "Collect wait, plan and load timestamps.",
+    "agents": [
+      {
+        "name": "Timing",
+        "detail": "84 min vs 54 min baseline (\u002B30 min)",
+        "goal": "Separate runtime overrun from start slippage.",
+        "stop": "Start gap 0 min, runtime gap 30 min, synthetic finish gap 30 min.",
+        "steps": [
+          {
+            "tool": "run.duration",
+            "reason": "Measure this run independently of its schedule.",
+            "observation": "84 min elapsed"
+          },
+          {
+            "tool": "run.baseline",
+            "reason": "Compare with the usual duration.",
+            "observation": "54 min expected"
+          },
+          {
+            "tool": "schedule.start",
+            "reason": "Check the planned start on the same day.",
+            "observation": "05:00 (synthetic)"
+          },
+          {
+            "tool": "run.start",
+            "reason": "Check whether the job also started late.",
+            "observation": "05:00 (synthetic)"
+          },
+          {
+            "tool": "search_reviewed_lessons",
+            "reason": "Look for advisory context about timing after collecting evidence.",
+            "observation": "No matching reviewed check."
+          }
+        ]
+      },
+      {
+        "name": "Locks",
+        "detail": "Session 142 blocked the export for 299 seconds",
+        "goal": "Verify a material wait and follow its owners.",
+        "stop": "Wait below threshold. No owner lookup needed.",
+        "steps": [
+          {
+            "tool": "wait.seconds",
+            "reason": "Compare the recorded wait with 300 s.",
+            "observation": "299 s"
+          }
+        ]
+      },
+      {
+        "name": "Plan",
+        "detail": "Same plan, 1,200,000 reads",
+        "goal": "Check changed plans for an unusual read count.",
+        "stop": "Plan unchanged. No changed-plan check needed.",
+        "steps": [
+          {
+            "tool": "query.reads",
+            "reason": "Require an observed logical read count.",
+            "observation": "1,200,000 reads"
+          },
+          {
+            "tool": "plan.compare",
+            "reason": "Determine whether the plan changed.",
+            "observation": "Unchanged"
+          }
+        ]
+      },
+      {
+        "name": "Load order",
+        "detail": "Statistics after load",
+        "goal": "Determine whether statistics preceded the load.",
+        "stop": "Statistics followed the load.",
+        "steps": [
+          {
+            "tool": "load.stats_order",
+            "reason": "Compare statistics timing with the load.",
+            "observation": "After load"
+          }
+        ]
+      },
+      {
+        "name": "Memory",
+        "detail": "plan 1.00 \u00B7 blocking 0.80",
+        "goal": "Find approved checks related to this case.",
+        "stop": "The plan lesson conflicts with an unchanged plan. The blocking lesson conflicts with a short wait. No tested lesson fits.",
+        "steps": [
+          {
+            "tool": "case.vector",
+            "reason": "Require a finite, nonzero query before searching.",
+            "observation": "[1, 0]"
+          },
+          {
+            "tool": "search_reviewed_lessons",
+            "reason": "Rank approved checks by cosine similarity.",
+            "observation": "Advisory only \u00B7 plan v1 1.00\nFor (saturday) The plan changed and reads rose from 1.2M to 18M. Check the plan and load order.\nAgainst (today) The plan stayed the same and reads held at 1.2M. Look for other evidence.\nblocking v1 0.80\nFor (today) The export waited 18 minutes on session 142. Inspect the lock chain.\nAgainst (saturday) The wait lasted four seconds and no blocker was identified."
+          },
+          {
+            "tool": "plan.compare",
+            "reason": "Does the plan lesson fit the current run?",
+            "observation": "Unchanged"
+          },
+          {
+            "tool": "wait.seconds",
+            "reason": "The plan lesson conflicts with an unchanged plan. Does the blocking lesson fit a wait of at least 300 s?",
+            "observation": "299 s"
+          }
+        ]
+      }
+    ]
+  },
+  "threshold": {
+    "choice": "blocking",
+    "advice": "Inspect the lock owner and transaction age. 25 min of delay remain unexplained.",
+    "agents": [
+      {
+        "name": "Timing",
+        "detail": "84 min vs 54 min baseline (\u002B30 min)",
+        "goal": "Separate runtime overrun from start slippage.",
+        "stop": "Start gap 0 min, runtime gap 30 min, synthetic finish gap 30 min.",
+        "steps": [
+          {
+            "tool": "run.duration",
+            "reason": "Measure this run independently of its schedule.",
+            "observation": "84 min elapsed"
+          },
+          {
+            "tool": "run.baseline",
+            "reason": "Compare with the usual duration.",
+            "observation": "54 min expected"
+          },
+          {
+            "tool": "schedule.start",
+            "reason": "Check the planned start on the same day.",
+            "observation": "05:00 (synthetic)"
+          },
+          {
+            "tool": "run.start",
+            "reason": "Check whether the job also started late.",
+            "observation": "05:00 (synthetic)"
+          },
+          {
+            "tool": "search_reviewed_lessons",
+            "reason": "Look for advisory context about timing after collecting evidence.",
+            "observation": "No matching reviewed check."
+          }
+        ]
+      },
+      {
+        "name": "Locks",
+        "detail": "Session 142 blocked the export for 300 seconds",
+        "goal": "Verify a material wait and follow its owners.",
+        "stop": "Chain ends at synthetic session 208.",
+        "steps": [
+          {
+            "tool": "wait.seconds",
+            "reason": "Compare the recorded wait with 300 s.",
+            "observation": "300 s"
+          },
+          {
+            "tool": "wait.owner",
+            "reason": "A material wait needs a named direct blocker.",
+            "observation": "Session 142"
+          },
+          {
+            "tool": "session[142]",
+            "reason": "Check whether this owner also waits.",
+            "observation": "Synthetic owner waits on session 208"
+          },
+          {
+            "tool": "session[208]",
+            "reason": "Check whether this owner also waits.",
+            "observation": "Synthetic head of chain"
+          },
+          {
+            "tool": "search_reviewed_lessons",
+            "reason": "Look for advisory context about blocking after collecting evidence.",
+            "observation": "Advisory only \u00B7 blocking v1 0.80\nFor (today) The export waited 18 minutes on session 142. Inspect the lock chain.\nAgainst (saturday) The wait lasted four seconds and no blocker was identified."
+          }
+        ]
+      },
+      {
+        "name": "Plan",
+        "detail": "Same plan, 1,200,000 reads",
+        "goal": "Check changed plans for an unusual read count.",
+        "stop": "Plan unchanged. No changed-plan check needed.",
+        "steps": [
+          {
+            "tool": "query.reads",
+            "reason": "Require an observed logical read count.",
+            "observation": "1,200,000 reads"
+          },
+          {
+            "tool": "plan.compare",
+            "reason": "Determine whether the plan changed.",
+            "observation": "Unchanged"
+          }
+        ]
+      },
+      {
+        "name": "Load order",
+        "detail": "Statistics after load",
+        "goal": "Determine whether statistics preceded the load.",
+        "stop": "Statistics followed the load.",
+        "steps": [
+          {
+            "tool": "load.stats_order",
+            "reason": "Compare statistics timing with the load.",
+            "observation": "After load"
+          }
+        ]
+      },
+      {
+        "name": "Memory",
+        "detail": "plan 1.00 \u00B7 blocking 0.80",
+        "goal": "Find approved checks related to this case.",
+        "stop": "The plan lesson conflicts with an unchanged plan. The blocking lesson fits the recorded wait and named blocker.",
+        "steps": [
+          {
+            "tool": "case.vector",
+            "reason": "Require a finite, nonzero query before searching.",
+            "observation": "[1, 0]"
+          },
+          {
+            "tool": "search_reviewed_lessons",
+            "reason": "Rank approved checks by cosine similarity.",
+            "observation": "Advisory only \u00B7 plan v1 1.00\nFor (saturday) The plan changed and reads rose from 1.2M to 18M. Check the plan and load order.\nAgainst (today) The plan stayed the same and reads held at 1.2M. Look for other evidence.\nblocking v1 0.80\nFor (today) The export waited 18 minutes on session 142. Inspect the lock chain.\nAgainst (saturday) The wait lasted four seconds and no blocker was identified."
+          },
+          {
+            "tool": "plan.compare",
+            "reason": "Does the plan lesson fit the current run?",
+            "observation": "Unchanged"
+          },
+          {
+            "tool": "wait.seconds",
+            "reason": "The plan lesson conflicts with an unchanged plan. Does the blocking lesson fit a wait of at least 300 s?",
+            "observation": "300 s"
+          },
+          {
+            "tool": "wait.owner",
+            "reason": "A material wait needs a named direct blocker.",
+            "observation": "Session 142"
+          }
+        ]
+      }
+    ]
+  },
+  "slowLocks": {
+    "choice": "insufficient evidence",
+    "advice": "Collect the wait duration and owner before drawing a conclusion.",
+    "agents": [
+      {
+        "name": "Timing",
+        "detail": "84 min vs 54 min baseline (\u002B30 min)",
+        "goal": "Separate runtime overrun from start slippage.",
+        "stop": "Start gap 0 min, runtime gap 30 min, synthetic finish gap 30 min.",
+        "steps": [
+          {
+            "tool": "run.duration",
+            "reason": "Measure this run independently of its schedule.",
+            "observation": "84 min elapsed"
+          },
+          {
+            "tool": "run.baseline",
+            "reason": "Compare with the usual duration.",
+            "observation": "54 min expected"
+          },
+          {
+            "tool": "schedule.start",
+            "reason": "Check the planned start on the same day.",
+            "observation": "05:00 (synthetic)"
+          },
+          {
+            "tool": "run.start",
+            "reason": "Check whether the job also started late.",
+            "observation": "05:00 (synthetic)"
+          },
+          {
+            "tool": "search_reviewed_lessons",
+            "reason": "Look for advisory context about timing after collecting evidence.",
+            "observation": "No matching reviewed check."
+          }
+        ]
+      },
+      {
+        "name": "Locks",
+        "detail": "Timed out at the shared two-second deadline.",
+        "goal": "Complete the Locks investigation.",
+        "stop": "Timed out at the shared two-second deadline.",
+        "steps": []
+      },
+      {
+        "name": "Plan",
+        "detail": "Same plan, 1,200,000 reads",
+        "goal": "Check changed plans for an unusual read count.",
+        "stop": "Plan unchanged. No changed-plan check needed.",
+        "steps": [
+          {
+            "tool": "query.reads",
+            "reason": "Require an observed logical read count.",
+            "observation": "1,200,000 reads"
+          },
+          {
+            "tool": "plan.compare",
+            "reason": "Determine whether the plan changed.",
+            "observation": "Unchanged"
+          }
+        ]
+      },
+      {
+        "name": "Load order",
+        "detail": "Statistics after load",
+        "goal": "Determine whether statistics preceded the load.",
+        "stop": "Statistics followed the load.",
+        "steps": [
+          {
+            "tool": "load.stats_order",
+            "reason": "Compare statistics timing with the load.",
+            "observation": "After load"
+          }
+        ]
+      },
+      {
+        "name": "Memory",
+        "detail": "plan 1.00 \u00B7 blocking 0.80",
+        "goal": "Find approved checks related to this case.",
+        "stop": "The plan lesson conflicts with an unchanged plan. The blocking lesson fits the recorded wait and named blocker.",
+        "steps": [
+          {
+            "tool": "case.vector",
+            "reason": "Require a finite, nonzero query before searching.",
+            "observation": "[1, 0]"
+          },
+          {
+            "tool": "search_reviewed_lessons",
+            "reason": "Rank approved checks by cosine similarity.",
+            "observation": "Advisory only \u00B7 plan v1 1.00\nFor (saturday) The plan changed and reads rose from 1.2M to 18M. Check the plan and load order.\nAgainst (today) The plan stayed the same and reads held at 1.2M. Look for other evidence.\nblocking v1 0.80\nFor (today) The export waited 18 minutes on session 142. Inspect the lock chain.\nAgainst (saturday) The wait lasted four seconds and no blocker was identified."
+          },
+          {
+            "tool": "plan.compare",
+            "reason": "Does the plan lesson fit the current run?",
+            "observation": "Unchanged"
+          },
+          {
+            "tool": "wait.seconds",
+            "reason": "The plan lesson conflicts with an unchanged plan. Does the blocking lesson fit a wait of at least 300 s?",
+            "observation": "1080 s"
+          },
+          {
+            "tool": "wait.owner",
+            "reason": "A material wait needs a named direct blocker.",
+            "observation": "Session 142"
+          }
+        ]
+      }
+    ]
+  },
+  "slowMemory": {
+    "choice": "blocking",
+    "advice": "The memory lookup timed out. No playbook was applied. 12 min of delay remain unexplained.",
+    "agents": [
+      {
+        "name": "Timing",
+        "detail": "84 min vs 54 min baseline (\u002B30 min)",
+        "goal": "Separate runtime overrun from start slippage.",
+        "stop": "Start gap 0 min, runtime gap 30 min, synthetic finish gap 30 min.",
+        "steps": [
+          {
+            "tool": "run.duration",
+            "reason": "Measure this run independently of its schedule.",
+            "observation": "84 min elapsed"
+          },
+          {
+            "tool": "run.baseline",
+            "reason": "Compare with the usual duration.",
+            "observation": "54 min expected"
+          },
+          {
+            "tool": "schedule.start",
+            "reason": "Check the planned start on the same day.",
+            "observation": "05:00 (synthetic)"
+          },
+          {
+            "tool": "run.start",
+            "reason": "Check whether the job also started late.",
+            "observation": "05:00 (synthetic)"
+          },
+          {
+            "tool": "search_reviewed_lessons",
+            "reason": "Look for advisory context about timing after collecting evidence.",
+            "observation": "No matching reviewed check."
+          }
+        ]
+      },
+      {
+        "name": "Locks",
+        "detail": "Session 142 blocked the export for 1080 seconds",
+        "goal": "Verify a material wait and follow its owners.",
+        "stop": "Chain ends at synthetic session 208.",
+        "steps": [
+          {
+            "tool": "wait.seconds",
+            "reason": "Compare the recorded wait with 300 s.",
+            "observation": "1080 s"
+          },
+          {
+            "tool": "wait.owner",
+            "reason": "A material wait needs a named direct blocker.",
+            "observation": "Session 142"
+          },
+          {
+            "tool": "session[142]",
+            "reason": "Check whether this owner also waits.",
+            "observation": "Synthetic owner waits on session 208"
+          },
+          {
+            "tool": "session[208]",
+            "reason": "Check whether this owner also waits.",
+            "observation": "Synthetic head of chain"
+          },
+          {
+            "tool": "search_reviewed_lessons",
+            "reason": "Look for advisory context about blocking after collecting evidence.",
+            "observation": "Advisory only \u00B7 blocking v1 0.80\nFor (today) The export waited 18 minutes on session 142. Inspect the lock chain.\nAgainst (saturday) The wait lasted four seconds and no blocker was identified."
+          }
+        ]
+      },
+      {
+        "name": "Plan",
+        "detail": "Same plan, 1,200,000 reads",
+        "goal": "Check changed plans for an unusual read count.",
+        "stop": "Plan unchanged. No changed-plan check needed.",
+        "steps": [
+          {
+            "tool": "query.reads",
+            "reason": "Require an observed logical read count.",
+            "observation": "1,200,000 reads"
+          },
+          {
+            "tool": "plan.compare",
+            "reason": "Determine whether the plan changed.",
+            "observation": "Unchanged"
+          }
+        ]
+      },
+      {
+        "name": "Load order",
+        "detail": "Statistics after load",
+        "goal": "Determine whether statistics preceded the load.",
+        "stop": "Statistics followed the load.",
+        "steps": [
+          {
+            "tool": "load.stats_order",
+            "reason": "Compare statistics timing with the load.",
+            "observation": "After load"
+          }
+        ]
+      },
+      {
+        "name": "Memory",
+        "detail": "Timed out at the shared two-second deadline.",
+        "goal": "Complete the Memory investigation.",
+        "stop": "Timed out at the shared two-second deadline.",
+        "steps": []
+      }
+    ]
+  }
+}

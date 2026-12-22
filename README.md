@@ -1,8 +1,8 @@
 # Saturday Export II · Five agents, one assistant
 
-**[Try the Part II lab →](lab/README.md)** · [Windows download](#windows-download) · [C# app](#run-it-locally) · [Memory](docs/MEMORY.md) · [Token budget](#budget-the-explanation) · [SQL](#optional-sql-server-2025-exercise) · [Training](cuda/TRAINING.md) · [CUDA](cuda/README.md) · [Build checks](https://github.com/mfuller333/SaturdayExportII/actions)
+**[Play the Part II simulator →](https://mfuller333.github.io/SaturdayExportII/)** · [Read Part II](https://sqlinsider.com/2026/12/22/beyond-bedrock-building-an-ai-assistant-that-learns/) · [Windows download](#windows-download) · [C# app](#run-it-locally) · [Memory](docs/MEMORY.md) · [Token budget](#budget-the-explanation) · [SQL](#optional-sql-server-2025-exercise) · [Training](cuda/TRAINING.md) · [CUDA](cuda/README.md) · [Build checks](https://github.com/mfuller333/SaturdayExportII/actions)
 
-[![Try the lab with five detective cats investigating a delayed export](wwwroot/agents-daylight.gif)](lab/README.md)
+[![Try the lab with five detective cats investigating a delayed export](wwwroot/agents-daylight.gif)](https://mfuller333.github.io/SaturdayExportII/)
 
 [Still image](wwwroot/agents.png) · [Midnight edition](wwwroot/agents-midnight.gif) · [Load test and simulator](#how-does-it-handle-a-crowd)
 
@@ -11,6 +11,12 @@
 The job finished successfully and still cost us half an hour. On Saturday the plan changed. Today the plan stayed the same. If a vector search returns Saturday’s answer again, who checks whether it still fits?
 
 This C# lab gives five bounded agents the same synthetic SQL Server incident. Each chooses follow-up tools based on its own observations. The coordinator recommends a next step and tells you how much time it still cannot explain. Start here or explore the [original Saturday Export repository](https://github.com/mfuller333/SaturdayExport).
+
+## Play in your browser
+
+[Start the investigation](https://mfuller333.github.io/SaturdayExportII/) with no installation. Choose a lead, open each investigator’s trace and decide what to check next. Approve Saturday’s diagnostic check in the simulation and see why the same advice falls apart today. Try 299 and 300 seconds, withhold one agent’s findings or [test the load and token budget](https://mfuller333.github.io/SaturdayExportII/#budget).
+
+The browser replays nine synthetic cases from the C# engine. The six segments on each row show the tool budget. Animation speed is illustrative. Browser choices are temporary. The load panel uses the same assumptions as the local app and starts on the Standard example. To reproduce the traces, run `dotnet run --file tools/Export.cs` from the repository root with .NET 10. It uses a disposable synthetic database and regenerates [cases.json](docs/cases.json).
 
 ## Play in GitHub
 

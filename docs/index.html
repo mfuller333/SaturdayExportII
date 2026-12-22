@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; script-src 'self'; connect-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+    <title>Saturday Export II · Five agents, one investigation</title>
+    <meta name="description" content="Replay five C# investigators in your browser. Trace a SQL Server wait, test a perfect vector match and decide what to check next. No setup required.">
+    <meta property="og:image" content="https://mfuller333.github.io/SaturdayExportII/agents.gif">
+    <link rel="stylesheet" href="lab.css">
+    <script src="lab.js" defer></script>
+    <script src="load.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#lab">Skip to the simulator</a>
+<header>
+    <nav aria-label="Main">
+        <a class="brand" href="https://sqlinsider.com/">
+            <svg viewBox="0 0 72 62" width="46" height="42" aria-hidden="true">
+                <path fill="#eda95a" stroke="#ffda94" stroke-width="2" d="M9 30 10 4 27 15 Q36 12 45 15 L62 4 63 30 C71 64 1 64 9 30Z"/>
+                <path fill="#a75832" d="M14 12 15 23 23 18M58 12 57 23 49 18M29 15l4 8 1-9M38 14l1 9 5-8"/>
+                <path fill="#fff0cd" d="M20 43q16-18 32 0-16 20-32 0"/>
+                <path stroke="#102a2b" stroke-width="3" d="M11 26h50M14 27q8 21 19 0M39 27q8 21 19 0"/>
+                <path stroke="#9bded2" stroke-width="2" d="m20 31 4-3m21 3 4-3"/>
+                <path stroke="#263b32" fill="none" stroke-width="2" d="m34 39 2 2 2-2m-2 2q-2 6-6 2m6-2q2 6 6 2"/>
+                <path stroke="#ffe2ab" d="m19 39-17-3m17 7L3 47m50-8 17-3m-17 7 16 4"/>
+            </svg>
+            Saturday Export <span>II</span>
+        </a>
+        <div class="links">
+            <a href="https://mfuller333.github.io/SaturdayExport/">Part I lab</a>
+            <a href="https://sqlinsider.com/2026/12/22/beyond-bedrock-building-an-ai-assistant-that-learns/">Read Part II</a>
+            <a href="https://github.com/mfuller333/SaturdayExportII">GitHub ↗</a>
+        </div>
+    </nav>
+</header>
+<main>
+    <section class="hero">
+        <div>
+            <div class="eyebrow">SQL Server 2025 &nbsp; / &nbsp; Investigation lab</div>
+            <h1>Same delay.<br>Same culprit?</h1>
+            <p>The same export took 84 minutes two Saturdays in a row. It usually takes 54. Would you trust last week’s fix?</p>
+            <div class="actions">
+                <button id="start" class="primary" disabled>▶ &nbsp; Run five agents</button>
+                <a href="#budget">Simulate load ↓</a>
+            </div>
+        </div>
+        <figure>
+            <picture><source id="motion" media="(prefers-reduced-motion: no-preference)" srcset="agents.gif">
+                <img width="1280" height="670" src="agents.png" alt="Five detective cats study a SQL Server embedding as it pulses out to their screens.">
+            </picture>
+            <button id="cover" hidden>Pause cover</button>
+        </figure>
+    </section>
+    <noscript><p>Enable JavaScript to play the simulator or <a href="https://github.com/mfuller333/SaturdayExportII/blob/main/lab/README.md">take the step-by-step case</a>.</p></noscript>
+    <section id="lab" class="card" aria-labelledby="case">
+        <div class="split top">
+            <div>
+                <div class="eyebrow">C# replay &nbsp; / &nbsp; Synthetic evidence</div>
+                <h2 id="case" tabindex="-1">Last Saturday</h2>
+            </div>
+            <div class="actions">
+                <label for="scenario">Case</label>
+                <select id="scenario" disabled>
+                    <optgroup label="Follow the investigation">
+                        <option value="saturday">Last Saturday</option>
+                        <option value="approved">After DBA review</option>
+                        <option value="today">Today</option>
+                    </optgroup>
+                    <optgroup label="Change the evidence">
+                        <option value="unknown">Missing evidence</option>
+                        <option value="both">Conflicting signals</option>
+                        <option value="below">Wait · 299 seconds</option>
+                        <option value="threshold">Wait · 300 seconds</option>
+                    </optgroup>
+                    <optgroup label="Miss the deadline">
+                        <option value="slowLocks">Delay Locks</option>
+                        <option value="slowMemory">Delay Memory</option>
+                    </optgroup>
+                </select>
+            </div>
+        </div>
+        <p id="brief">Five investigators get the same case. Each can make up to six read-only tool calls before the shared two-second deadline.</p>
+        <div id="tracks" class="tracks"></div>
+        <div class="split player">
+            <div class="actions">
+                <button id="play" class="primary" disabled>▶ &nbsp; Run investigation</button>
+                <button id="step" disabled>Next read →</button>
+                <button id="finish" disabled>Show findings</button>
+            </div>
+            <span id="status" role="status">Loading C# traces…</span>
+        </div>
+        <section id="decision" hidden>
+            <h3 id="question">Which lead would you follow first?</h3>
+            <div id="choices" class="actions"></div>
+            <p id="tip" role="status"></p>
+        </section>
+        <section id="report" tabindex="-1" hidden>
+            <div class="eyebrow">Assistant’s report</div>
+            <h3 id="verdict"></h3>
+            <p id="advice"></p>
+            <div id="interval" hidden>
+                <div class="bar"><span>18 min waiting</span><span>12 min open</span></div>
+                <p>Export → 142 → 208. Both waits cover the same 18 minutes. Counting them twice would explain 36 minutes of a 30-minute delay. Nice trick if you bill by the hour.</p>
+            </div>
+            <p id="lesson"></p>
+            <div class="actions">
+                <button id="next" class="primary"></button>
+                <button id="reset">Start over</button>
+            </div>
+        </section>
+    </section>
+    <section class="notes">
+        <h2>Try to change the answer</h2>
+        <p>Pick a test below. Open any agent’s row to see the tool, the observation and why it stopped.</p>
+        <div class="experiments">
+            <button data-test="unknown"><span>01 &nbsp; Missing evidence</span>Can a perfect match fill in missing reads?</button>
+            <button data-test="below"><span>02 &nbsp; One extra second</span>What changes between 299 and 300 seconds?</button>
+            <button data-test="slowLocks"><span>03 &nbsp; Slow agent</span>What happens if Locks misses the deadline?</button>
+        </div>
+    </section>
+    <details class="card" id="budget">
+        <summary>What happens under load?</summary>
+        <p>Assume one worker takes 120 ms per case. That’s 500 cases a minute. Try 600 and see if buying more tokens fixes my queue.</p>
+        <div class="load-controls">
+            <label>Jobs per minute
+                <select id="load-jobs">
+                    <option value="10">10</option><option value="50">50</option>
+                    <option value="100" selected>100</option><option value="250">250</option>
+                    <option value="400">400</option><option value="500">500</option>
+                    <option value="600">600</option><option value="1000">1,000</option>
+                </select>
+            </label>
+            <label>Need a summary
+                <select id="load-share">
+                    <option value="0">0%</option><option value="1" selected>1%</option>
+                    <option value="5">5%</option><option value="10">10%</option>
+                    <option value="25">25%</option><option value="50">50%</option>
+                    <option value="100">100%</option>
+                </select>
+            </label>
+            <label>Model
+                <select id="load-tier">
+                    <option value="standard">Standard</option><option value="economy">Economy</option>
+                    <option value="self">Self-hosted</option><option value="none">Local report only</option>
+                </select>
+            </label>
+            <label>Tokens per day
+                <select id="load-pool">
+                    <option value="0">0</option><option value="810000">810,000</option>
+                    <option value="1620000">1,620,000</option><option value="3240000" selected>3,240,000</option>
+                    <option value="6480000">6,480,000</option><option value="12960000">12,960,000</option>
+                </select>
+            </label>
+        </div>
+        <div aria-live="polite">
+            <p id="load-queue"></p>
+            <progress id="load-meter" aria-label="Daily token use" value="0" max="3240000"></progress>
+            <p id="load-daily"></p>
+            <h3>Estimated model cost over 30 days</h3>
+            <dl class="load-costs">
+                <div><dt>Six calls per case</dt><dd id="load-six"></dd></div>
+                <div><dt>Summaries without a cap</dt><dd id="load-uncapped"></dd></div>
+                <div><dt>Summaries with a cap</dt><dd id="load-cap"></dd></div>
+            </dl>
+            <p id="load-rates"></p>
+        </div>
+        <p>Illustrative arithmetic only. Repeat one day of steady arrivals from an empty queue. Only completed cases count. Each model call uses 2,000 input and 250 output tokens. The five local agents use zero. No model runs here.</p>
+    </details>
+    <details class="card" id="how">
+        <summary>How does the simulator work?</summary>
+        <p>The browser replays nine synthetic cases recorded by the <a href="https://github.com/mfuller333/SaturdayExportII/blob/main/Investigation.cs">C# coordinator</a>. The animation slows down the reads so you can follow them. Each row follows one agent’s actual sequence. The playback clock is illustrative.</p>
+        <p>Reviewing a check switches examples in this tab. Nothing is saved to a database. The cases use two illustrative vector coordinates. You can <a href="https://github.com/mfuller333/SaturdayExportII/blob/main/Vector.sql">try the SQL Server 2025 query</a> on your own test instance.</p>
+        <p>To start five real workers, keep your own reviews and run the HTTP benchmark, <a href="https://github.com/mfuller333/SaturdayExportII#run-it-locally">run the C# lab locally</a>. For a text-only version, <a href="https://github.com/mfuller333/SaturdayExportII/blob/main/lab/README.md">follow the case on GitHub</a>.</p>
+    </details>
+    <footer class="split">
+        <a href="https://sqlinsider.com/#about">Michael Fuller · SQL Server Insider</a>
+        <div class="links"><a href="https://sqlinsider.com/labs/">All labs</a><a href="https://github.com/mfuller333/SaturdayExportII#run-it-locally">Build it in C# ↗</a></div>
+    </footer>
+</main>
+</body>
+</html>

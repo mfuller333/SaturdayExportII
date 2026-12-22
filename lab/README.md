@@ -1,5 +1,7 @@
 # Where did the extra 30 minutes go?
 
+[Open the interactive simulator →](https://mfuller333.github.io/SaturdayExportII/) · [Read Part II](https://sqlinsider.com/2026/12/22/beyond-bedrock-building-an-ai-assistant-that-learns/)
+
 **SQL Server Insider  /  Saturday Export II  /  1 of 4**
 
 ![Five detective cats compare clues from one export](../wwwroot/agents.png)
