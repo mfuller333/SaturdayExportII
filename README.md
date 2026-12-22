@@ -2,7 +2,9 @@
 
 **[Try the Part II lab →](lab/README.md)** · [Windows download](#windows-download) · [C# app](#run-it-locally) · [Memory](docs/MEMORY.md) · [Token budget](#budget-the-explanation) · [SQL](#optional-sql-server-2025-exercise) · [Training](cuda/TRAINING.md) · [CUDA](cuda/README.md) · [Build checks](https://github.com/mfuller333/SaturdayExportII/actions)
 
-[![Try the lab with five detective cats investigating a delayed export](wwwroot/agents.png)](lab/README.md)
+[![Try the lab with five detective cats investigating a delayed export](wwwroot/agents-daylight.gif)](lab/README.md)
+
+[Still image](wwwroot/agents.png) · [Midnight edition](wwwroot/agents-midnight.gif) · [Load test and simulator](#how-does-it-handle-a-crowd)
 
 **Perfect vector match. Wrong suspect.**
 
@@ -81,6 +83,20 @@ At 100 checks per minute over 30 days, compare six model calls on every check wi
 | $0.06 / $0.24 | $4,665.60 | $7.78 |
 
 Set `LAB_STANDARD_INPUT`, `LAB_STANDARD_OUTPUT`, `LAB_ECONOMY_INPUT` and `LAB_ECONOMY_OUTPUT` to your own rates per million. Set `LAB_HOST_MONTHLY_USD` to an all-in monthly cost for your own model including hardware, power, operations and failover. Use decimal amounts without a currency sign. Compare options on identical reviewed cases, peak load, missed evidence and response time. Choose the smallest model that preserves the facts. The C# report is always available.
+
+## How does it handle a crowd?
+
+Choose **Load simulator** in the browser lab. Change arrivals per minute, the percentage of completed cases needing an explanation, the model tier and the daily allowance. Try 600 arrivals per minute. With a deliberately serialized 120 ms service time, capacity is 500 per minute. After one minute 100 jobs are waiting, or about 12 seconds of work. This page does arithmetic only. The redesigned app releases its database connection before investigating.
+
+To measure the real local HTTP path, stop the browser app and run this from the Release build.
+
+```console
+dotnet run -c Release --no-build -- benchmark
+```
+
+The [C# test client](LoadBenchmark.cs) runs only against a short-lived loopback instance and a disposable store. It warms up, then sends 40 Today requests at each of four concurrency levels. Each client waits for its response before asking again. Read [the before and after measurements](docs/LOAD.md) for the SQLite lesson, limitations and verification steps. Neither exercise calls a hosted model.
+
+The local app lets you switch between the daylight and midnight covers or choose **Still**. Follow the blue pulses to an agent and select its row to inspect the evidence. The animation illustrates the saved result. It does not measure tool latency.
 
 ## What should change?
 

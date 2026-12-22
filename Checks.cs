@@ -22,7 +22,57 @@ public static class Checks
             var first = await db.Run("saturday");
             Check(first.Choice == "plan" && first.Advice.Contains("DBA review")
                 && first.Ranking.Single().Lesson.Name == "blocking", "No unapproved advice");
-            var second = await db.Run("saturday", approve: true);
+            // Abort the final insert after approval was staged. Both must roll back.
+            using (var probe = new SqliteConnection($"Data Source={file};Pooling=False"))
+            {
+                probe.Open();
+                using var query = probe.CreateCommand();
+                query.CommandText = """
+                    CREATE TRIGGER fail_save BEFORE INSERT ON AgentTrace
+                    BEGIN SELECT RAISE(ABORT, 'Test trace write failure'); END;
+                    """;
+                query.ExecuteNonQuery();
+                bool rolledBack = false;
+                try { await db.Run("saturday", approve: true); }
+                catch (SqliteException e) when (e.SqliteErrorCode == 19) { rolledBack = true; }
+                query.CommandText = """
+                    SELECT (SELECT COUNT(*) FROM Incident) = 1
+                       AND (SELECT COUNT(*) FROM Evidence) = 5
+                       AND (SELECT COUNT(*) FROM AgentTrace) = 5
+                       AND (SELECT approved FROM Lesson WHERE name = 'plan') = 0;
+                    """;
+                Check(rolledBack && (long)query.ExecuteScalar()! == 1,
+                    "A failed trace insert rolls back approval, incident and evidence together");
+                query.CommandText = "DROP TRIGGER fail_save;";
+                query.ExecuteNonQuery();
+            }
+            var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var parked = new Store(file)
+            {
+                BeforeChecks = (name, token) =>
+                {
+                    if (name != "Locks") return;
+                    entered.TrySetResult();
+                    resume.Task.Wait(token);
+                }
+            };
+            var pending = parked.Run("saturday", approve: true);
+            Report second;
+            try
+            {
+                await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                Check(db.ReadApproved().All(l => l.Name != "plan"),
+                    "A pending approval stays private while the agent is parked");
+                second = await db.Run("saturday", approve: true);
+                Check(!pending.IsCompleted && second.Id == 2,
+                    "A competing report can commit while another investigation waits");
+            }
+            finally { resume.TrySetResult(); }
+            declined = false;
+            try { await pending; }
+            catch (ReviewRequiredException) { declined = true; }
+            Check(declined, "The stale approval cannot overwrite the winning review or append a report");
             Check(second.Advice.Contains("replay"), "Approved check becomes available");
             var today = await new Store(file).Run("today", trace: true);
             Check(today.Choice == "blocking" && today.Ranking.First().Score == 1

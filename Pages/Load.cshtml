@@ -1,0 +1,206 @@
+@page "/Load"
+@using System.Globalization
+@functions {
+    private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
+    private static string Count(int value) => value.ToString("N0", Us);
+    private static string Usd(decimal value) => value.ToString("C2", Us);
+}
+@{
+    int[] rates = [10, 50, 100, 250, 400, 500, 600, 1000];
+    int[] shares = [0, 1, 5, 10, 25, 50, 100];
+    int[] caps = [0, 810_000, 1_620_000, 3_240_000, 6_480_000, 12_960_000];
+    var tiers = new Dictionary<string, string>
+    {
+        ["economy"] = "Economy", ["standard"] = "Standard",
+        ["self"] = "Self-hosted", ["none"] = "Local report only"
+    };
+
+    // Accept only the options rendered below. No query value becomes HTML, CSS or a command.
+    var query = Request.Query;
+    int Choose(string key, int[] options, int fallback)
+    {
+        if (!query.TryGetValue(key, out var values)) return fallback;
+        foreach (int option in options)
+            if (option.ToString(CultureInfo.InvariantCulture) == values[0]) return option;
+        return -1;
+    }
+    int jobs = Choose("jobs", rates, 100);
+    int percent = Choose("percent", shares, 1);
+    int tokens = Choose("tokens", caps, 3_240_000);
+    string? tier = query.ContainsKey("tier")
+        ? tiers.Keys.FirstOrDefault(key => key == query["tier"][0]) : "economy";
+    if (jobs < 0 || percent < 0 || tokens < 0 || tier == null
+        || query.Any(p => p.Key is not ("jobs" or "percent" or "tokens" or "tier") || p.Value.Count != 1))
+    {
+        Response.StatusCode = 400;
+        <p>Choose one listed value for each setting. <a href="/Load">Reset the simulator</a></p>
+        return;
+    }
+
+    // This is arithmetic only. Each day starts empty and each 30-day estimate repeats that day.
+    const int capacity = 60_000 / (100 + 20);
+    const int minutes = 24 * 60;
+    int finished = Math.Min(capacity, jobs) * minutes;
+    int waiting = jobs * minutes - finished;
+    int requested = tier == "none" ? 0 : finished * percent / 100;
+    int allowed = Math.Min(requested, tokens / 2_250);
+    int skipped = requested - allowed;
+    int spent = allowed * 2_250;
+    decimal price = tier switch
+    {
+        "economy" => (2_000 * 0.06m + 250 * 0.24m) / 1_000_000m,
+        "standard" => (2_000 * 0.80m + 250 * 3.20m) / 1_000_000m,
+        _ => 0m
+    };
+    decimal Monthly(int daily) => tier == "self" ? 60m : 30 * daily * price;
+    string state = jobs > capacity ? "Queue growing" : jobs == capacity ? "At capacity" : "Capacity available";
+}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Under load · Saturday Export II</title>
+    <link rel="stylesheet" href="/load.css">
+</head>
+<body>
+<main>
+    <header><strong>SQL Server Insider</strong><a href="/">← Back to the investigation</a></header>
+    <div class="intro">
+        <p class="label">Saturday Export II &nbsp; / &nbsp; Capacity lab</p>
+        <h1>What happens under load?</h1>
+        <p>Change the arrival rate and see how a queue forms. This simulator creates no jobs, writes no data
+            and calls no model.</p>
+    </div>
+    <form method="get" action="/Load#results" aria-label="Adjust the workload">
+        <label>Jobs per minute
+            <select name="jobs">
+                @foreach (int n in rates)
+                {
+                    <option value="@n" selected="@(n == jobs)">@Count(n)</option>
+                }
+            </select>
+        </label>
+        <label>Need a summary
+            <select name="percent">
+                @foreach (int n in shares)
+                {
+                    <option value="@n" selected="@(n == percent)">@(n)%</option>
+                }
+            </select>
+        </label>
+        <label>Explanation model
+            <select name="tier">
+                @foreach (var option in tiers)
+                {
+                    <option value="@option.Key" selected="@(option.Key == tier)">@option.Value</option>
+                }
+            </select>
+        </label>
+        <label>Tokens per day
+            <select name="tokens">
+                @foreach (int n in caps)
+                {
+                    <option value="@n" selected="@(n == tokens)">@Count(n)</option>
+                }
+            </select>
+        </label>
+        <button type="submit">Recalculate</button>
+    </form>
+    <nav aria-label="Example scenarios">
+        <span>Try a scenario</span>
+        <a href="/Load#results">Steady day</a>
+        <a href="/Load?percent=10#results">More summaries</a>
+        <a href="/Load?jobs=600&amp;percent=5&amp;tier=standard&amp;tokens=3240000#results">Morning rush</a>
+    </nav>
+
+    <section class="flow" id="results" tabindex="-1" aria-labelledby="flow-title">
+        <div class="heading">
+            <h2 id="flow-title">One day with a single worker</h2>
+            <span class="state @(jobs >= capacity ? "warning" : "")">@state</span>
+        </div>
+        <p>This deliberately constrained baseline gives one worker 120 ms per job, as if it held the SQLite writer
+            the whole time. The lab releases the writer during investigation. Its actual throughput will vary.</p>
+        <div class="stream @(jobs >= capacity ? "busy" : "")">
+            <div><span>Incoming jobs</span><b>@Count(jobs)<small> / min</small></b></div>
+            <i aria-hidden="true"></i>
+            <div><span>Modeled capacity</span><b>@Count(capacity)<small> / min</small></b></div>
+            <i aria-hidden="true"></i>
+            <div><span>Local reports ready</span><b>@Count(finished)<small> / day</small></b></div>
+        </div>
+        @if (waiting > 0)
+        {
+            int backlog = jobs - capacity;
+            decimal extraSeconds = 60m * backlog / capacity;
+            <p class="note warning"><strong>@Count(waiting) jobs waiting after 24 hours.</strong>
+                After just one minute, @Count(backlog) jobs are waiting. The last arrival waits about
+                <strong>@extraSeconds.ToString("0.#", Us) seconds</strong> for its turn. More tokens cannot clear that queue.</p>
+        }
+        else if (jobs == capacity)
+        {
+            <p class="note warning"><strong>No spare capacity.</strong> Evenly spaced jobs just fit. A burst or slower job will create a queue.</p>
+        }
+        else
+        {
+            <p class="note"><strong>@Count(capacity - jobs) more jobs per minute fit.</strong>
+                No queue builds at this steady rate. Try 600 jobs per minute to see the extra wait.</p>
+        }
+    </section>
+
+    <div class="cards">
+        <section aria-labelledby="budget-title">
+            <p class="label">Daily allowance</p>
+            <h2 id="budget-title">@Count(allowed) optional summaries</h2>
+            <progress max="@(Math.Max(1, tokens))" value="@spent" aria-label="Daily token use"></progress>
+            <p>@Count(spent) of @Count(tokens) tokens used</p>
+            @if (tier == "none")
+            {
+                <p>Summaries are off. Every completed job still gets the C# report, regardless of the percentage selected.</p>
+            }
+            else if (skipped > 0)
+            {
+                <p><strong>@Count(skipped) requests fall back to the local report.</strong>
+                    Only completed investigations can request a summary.</p>
+            }
+            else
+            {
+                <p>All @Count(requested) requests fit the budget. The other @Count(finished - requested) jobs use their local reports.</p>
+            }
+        </section>
+        <section aria-labelledby="cost-title">
+            <p class="label">30 days &nbsp; / &nbsp; @tiers[tier]</p>
+            <h2 id="cost-title">@Usd(Monthly(allowed)) with the cap</h2>
+            <dl>
+                <div><dt>Without the token cap</dt><dd>@Usd(Monthly(requested))</dd></div>
+                <div><dt>Summaries delivered</dt><dd>@Count(allowed * 30)</dd></div>
+            </dl>
+            @if (tier == "self")
+            {
+                <p>The illustrative $60 monthly hosting bill stays fixed even at zero usage. Check throughput separately.</p>
+            }
+            else if (tier == "none")
+            {
+                <p>No model charges. The local machine still costs money to run.</p>
+            }
+            else
+            {
+                <p>Illustrative token charges only. Both estimates exclude jobs still waiting for a local report.</p>
+            }
+        </section>
+    </div>
+    <details>
+        <summary>Where do the numbers come from?</summary>
+        <p>Assume 100 ms of overlapping checks plus 20 ms of overhead per job. If a single worker handles
+            one job at a time, it completes 60,000 ÷ 120 = 500 jobs per minute. At 600 arrivals per minute,
+            the first 100 waiting jobs add about 12 seconds of work at 8.33 jobs per second.</p>
+        <p>The queue starts empty. Arrivals are steady for 24 hours, with no dropped jobs or retries.
+            Real requests may time out instead of waiting. Measure actual throughput on your own hardware.</p>
+        <p>After the local report finishes, at most one explanation can use 2,000 input and 250 output tokens.
+            Each summary here consumes that full amount. The cap resets daily. The estimate repeats this day's completed
+            volume for 30 days and assumes the model can keep up.</p>
+        <p>Prices per million input and output tokens are $0.06 and $0.24 for Economy, or $0.80 and $3.20 for Standard.
+            Compare the same summaries with $60 per month for self-hosting. Use the console budget exercise to enter your own prices.</p>
+    </details>
+</main>
+</body>
+</html>

@@ -68,15 +68,109 @@
 </head>
 <body>
 <main id="top">
-    <header><strong>SQL Server Insider</strong><span>Saturday Export &nbsp; / &nbsp; Part II</span></header>
+    <header>
+        <strong>SQL Server Insider</strong>
+        <span>Saturday Export &nbsp; / &nbsp; Part II</span>
+        <a href="/Load">Load simulator</a>
+    </header>
     <section class="intro">
         <div>
             <small>SQL SERVER 2025 &nbsp; / &nbsp; C# LAB</small>
             <h1>Where did the extra 30 minutes go?</h1>
             <p>The job ran for 84 minutes. It usually takes 54. Can the assistant tell two identical delays apart?</p>
         </div>
-        <img src="/agents.png" width="1734" height="907" alt="Five detective cats investigating the same export">
+        <div class="cover">
+            <input type="radio" name="cover" id="light" checked>
+            <label for="light">Daylight</label>
+            <input type="radio" name="cover" id="dark">
+            <label for="dark">Midnight</label>
+            <input type="radio" name="cover" id="still">
+            <label for="still">Still</label>
+            <div class="covers">
+                <picture class="day">
+                    <source media="(prefers-reduced-motion: reduce)" srcset="/agents.png">
+                    <img src="/agents-daylight.gif" width="1734" height="907" alt="Five investigators. Memory is the orange detective behind the glowing SQL Server embedding.">
+                </picture>
+                <picture class="night">
+                    <source media="(prefers-reduced-motion: reduce)" srcset="/agents-midnight.png">
+                    <img src="/agents-midnight.gif" width="1734" height="907" alt="Five detectives receive a luminous pulse from the SQL Server database at night.">
+                </picture>
+                <img class="poster" src="/agents.png" width="1734" height="907" alt="Five detectives around a SQL Server embedding">
+            </div>
+        </div>
     </section>
+    @{
+        void ShowFlow(Report? run)
+        {
+            string[] roles = ["Timing", "Locks", "Plan", "Load order", "Memory"];
+            string[] preview = ["Runtime gap", "Who blocked whom?", "Logical reads", "Statistics timing", "Approved lessons"];
+            <section class="card case-flow" aria-labelledby="flow-title">
+                <div class="flow-heading">
+                    <h2 id="flow-title">@(run == null ? "One case, five agents" : $"How the assistant investigated {Name(run.Scenario)}")</h2>
+                    <label class="motion-control"><input type="checkbox" checked> Animate flow</label>
+                </div>
+                <div class="flow-key">
+                    <span>Case sent →</span>
+                    <span>← Evidence returned</span>
+                    <span>@(run == null ? "Illustrative preview" : "Illustrative replay · Select a row for details")</span>
+                </div>
+                <div class="flow-map">
+                    <div class="hub">
+                        <svg width="34" height="34" viewBox="0 0 36 36" fill="none" stroke="currentColor"
+                             stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true">
+                            <path d="M8 5h20a5 5 0 0 1 5 5v12a5 5 0 0 1-5 5H16l-7 5v-5H8a5 5 0 0 1-5-5V10a5 5 0 0 1 5-5Z"/>
+                            <path d="M18 9c0 5 2 7 7 7-5 0-7 2-7 7 0-5-2-7-7-7 5 0 7-2 7-7Z"/>
+                        </svg>
+                        <strong>Assistant</strong>
+                        <span>@(run == null ? "One snapshot" : $"{run.Evidence.Count(e => !e.TimedOut)} of 5 replies")</span>
+                    </div>
+                    <svg class="flow-wires" width="100%" height="100%" viewBox="0 0 260 250"
+                         preserveAspectRatio="none" aria-hidden="true" fill="none" stroke-linecap="round">
+                        @for (int i = 0; i < roles.Length; i++)
+                        {
+                            int y = 25 + 50 * i;
+                            string route = $"M0 125 C124 125 124 {y} 260 {y}";
+                            <g class="wire">
+                                <path class="track" d="@route" />
+                                <path class="outgoing" d="@route" pathLength="100" />
+                                @if (run?.Evidence[i].TimedOut != true)
+                                {
+                                    <path class="incoming" d="@route" pathLength="100" />
+                                }
+                            </g>
+                        }
+                    </svg>
+                    <ul class="worker-list">
+                        @for (int i = 0; i < roles.Length; i++)
+                        {
+                            var item = run?.Evidence[i];
+                            var trace = item?.Trace;
+                            string status = item == null ? preview[i] : item.TimedOut ? "Timed out"
+                                : trace == null ? "Fixed check"
+                                : trace.Steps.Length == 1 ? "1 tool call" : $"{trace.Steps.Length} tool calls";
+                            <li class="@(item?.TimedOut == true ? "overdue" : "")">
+                                @if (item == null)
+                                {
+                                    <strong>@roles[i]</strong>
+                                }
+                                else
+                                {
+                                    <a href="#finding-@i">@item.Agent</a>
+                                }
+                                @if (item?.Agent == "Locks" && run?.Facts.Blocker is int owner
+                                    && trace?.HeadBlocker is int head && owner != head)
+                                {
+                                    <span class="owners">@owner → @head</span>
+                                }
+                                <span>@status</span>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            </section>
+        }
+        if (result == null) ShowFlow(null);
+    }
     <section class="card">
         <h2>Choose a case</h2>
         <p>Start with Saturday. Review the findings, approve the diagnostic check, then try Today.</p>
@@ -114,6 +208,7 @@
     }
     @if (result is Report r)
     {
+        ShowFlow(r);
         var first = r.Evidence.Min(e => e.StartMs);
         var span = Math.Max(1, r.Evidence.Max(e => e.EndMs) - first);
         var nearest = r.Ranking.FirstOrDefault();
@@ -169,11 +264,12 @@
             {
                 <p>All five worker intervals overlap for @r.Overlap.ToString("F1") ms. Each includes 100 ms of simulated I/O.</p>
             }
-            @foreach (var e in r.Evidence)
+            @for (int i = 0; i < r.Evidence.Length; i++)
             {
+                var e = r.Evidence[i];
                 string offset = ((e.StartMs - first) / span * 100).ToString("F2", CultureInfo.InvariantCulture);
                 string length = ((e.EndMs - e.StartMs) / span * 100).ToString("F2", CultureInfo.InvariantCulture);
-                <div class="row">
+                <div class="row" id="finding-@i" tabindex="-1">
                     <div><strong>@e.Agent</strong><small>@(e.TimedOut ? "TIMEOUT" : $"THREAD {e.ThreadId}")</small></div>
                     <div>@e.Detail</div>
                     <svg class="rail" aria-hidden="true" width="100%" height="10" viewBox="0 0 100 10"

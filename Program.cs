@@ -8,6 +8,8 @@ if (args is ["mcp"])
     return;
 }
 bool testing = args is ["test"];
+bool benchmarking = args is ["benchmark"];
+bool isolated = testing || benchmarking;
 if (testing)
 {
     await Checks.Run();
@@ -29,12 +31,12 @@ if (args is ["sensitivity"])
     return;
 }
 
-if (!testing && args.Length > 0)
+if (!isolated && args.Length > 0)
 {
     if (args[0] is not ("saturday" or "today" or "unknown" or "both")
         || args.Skip(1).Any(a => a is not ("--approve" or "--trace" or "--fixed")))
     {
-        Console.Error.WriteLine("Use saturday|today|unknown|both [--trace] [--approve] [--fixed], test, sensitivity, budget, mcp, or no arguments for the UI.");
+        Console.Error.WriteLine("Use saturday|today|unknown|both [--trace] [--approve] [--fixed], test, benchmark, sensitivity, budget, mcp, or no arguments for the UI.");
         Environment.ExitCode = 2;
         return;
     }
@@ -70,9 +72,10 @@ if (!testing && args.Length > 0)
 }
 
 var builder = WebApplication.CreateBuilder();
+if (benchmarking) builder.Logging.SetMinimumLevel(LogLevel.Warning);
 builder.WebHost.ConfigureKestrel(server =>
 {
-    server.Listen(IPAddress.Loopback, testing ? 0 : 8765);
+    server.Listen(IPAddress.Loopback, isolated ? 0 : 8765);
     server.AddServerHeader = false;
     server.Limits.MaxRequestBodySize = 8192;
 });
@@ -85,7 +88,7 @@ builder.Services.AddAntiforgery(options =>
     options.SuppressXFrameOptionsHeader = true; // DENY is applied to every response below.
 });
 builder.Services.AddRazorPages();
-string path = testing ? Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.sqlite") : "dashboard.sqlite";
+string path = isolated ? Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.sqlite") : "dashboard.sqlite";
 builder.Services.AddSingleton(new Store(path));
 var app = builder.Build();
 app.UseExceptionHandler(handler => handler.Run(async context =>
@@ -145,17 +148,30 @@ app.Use(async (context, next) =>
 });
 app.UseStaticFiles();
 app.MapRazorPages();
-if (testing)
+if (isolated)
 {
     try
     {
         await app.StartAsync();
-        await WebChecks.Run(app.Urls.Single());
+        string url = app.Urls.Single();
+        if (benchmarking)
+        {
+            if (!await LoadBenchmark.RunAsync(url)) Environment.ExitCode = 1;
+        }
+        else
+        {
+            await WebChecks.Run(url);
+            await LoadChecks.Run(url);
+        }
     }
     finally
     {
-        await app.StopAsync();
-        File.Delete(path);
+        try { await app.StopAsync(); }
+        finally
+        {
+            await app.DisposeAsync();
+            File.Delete(path);
+        }
     }
 }
 else app.Run();

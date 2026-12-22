@@ -23,6 +23,19 @@ public static class WebChecks
         byte[] image = await http.GetByteArrayAsync("/agents.png");
         Check(css.Contains("@media") && image.Length >= 10000 && html.Contains("#report"),
             "Lab home, CSS and artwork");
+        foreach (var path in new[] { "/agents-daylight.gif", "/agents-midnight.gif", "/agents-midnight.png" })
+        {
+            byte[] cover = await http.GetByteArrayAsync(path);
+            Check(html.Contains(path) && cover.Length >= 10000 &&
+                (path.EndsWith(".gif") ? cover.AsSpan().StartsWith("GIF89a"u8) : cover[0] == 137),
+                $"Daylight and midnight artwork served locally {path}");
+        }
+        bool Flow(int replies) => Regex.Matches(html, "class=\"outgoing\"").Count == 5
+            && Regex.Matches(html, "class=\"incoming\"").Count == replies
+            && html.Contains("Animate flow") && !html.Contains("<script") && !html.Contains(" style=");
+        Check(Flow(5) && html.Contains("Illustrative preview") && html.Contains("href=\"/Load\"")
+            && css.Contains("prefers-reduced-motion: no-preference") && css.Contains("@keyframes send-case")
+            && css.Contains("@keyframes send-finding"), "Five outgoing and five returning preview pulses without scripts");
         bool Selected(string mode) => html.Contains($"<option value=\"{mode}\" selected=\"selected\"")
             && Regex.Matches(html, "<option [^>]*selected=").Count == 1;
         Check(Selected("adaptive") && html.Contains("Investigation mode") &&
@@ -108,12 +121,17 @@ public static class WebChecks
             response.EnsureSuccessStatusCode();
             html = await response.Content.ReadAsStringAsync();
             Check(Selected(mode) && html.Contains(expected) && Regex.Matches(html, "class=\"row\"").Count == 5
+                && Flow(mode is "Memory" or "Locks" ? 4 : 5)
+                && Regex.Matches(html, "href=\"#finding-[0-4]\"").Count == 5
+                && Regex.Matches(html, "id=\"finding-[0-4]\"").Count == 5
                 && Regex.Matches(html, "class=\"agent-trace\"").Count == (mode == "fixed" ? 0 : 5)
                 && Regex.Matches(html, "<svg class=\"rail\"").Count == 5,
                 $"Web form {scenario} / {mode} / {expected}");
         }
         // A partial Saturday can suggest the plan, but cannot authorize a reviewed lesson.
         await Submit("saturday", false, "Lookup timed out", mode: "Memory");
+        Check(html.Contains("4 of 5 replies") && html.Contains(">Timed out</span>"),
+            "Replay identifies a timed-out worker and suppresses its return pulse");
         Check(html.Contains("RUN 1 "), "Rejected submissions created no incidents");
         Check(html.Contains("Plan regression") && !html.Contains("name=\"approve\""),
             "Incomplete Saturday keeps the plan finding and hides approval");
@@ -123,6 +141,8 @@ public static class WebChecks
             "Complete Saturday enables approval and preserves mode");
         await Submit("saturday", true, "replay the plan");
         await Submit("today", false, "12 min of delay remain unexplained");
+        Check(html.Contains("142 → 208") && html.Contains("5 of 5 replies") && html.Contains(">5 tool calls</span>"),
+            "Replay reports actual tool counts and the upstream lock owner");
         Check(html.Contains("When does the closest lesson fit?") && html.Contains("Challenges the check")
             && html.Contains("Supports the check") && html.Contains("The blocking lesson fits")
             && html.Contains("5 / 6 tool calls"), "Reviewed examples and a second lead appear in the adaptive report");
@@ -131,6 +151,8 @@ public static class WebChecks
         await Submit("unknown", false, "Collect wait, plan and load timestamps");
         await Submit("both", false, "reassess the plan");
         await Submit("today", false, "Fixed checks", mode: "fixed");
+        Check(Regex.Matches(html, ">Fixed check</span>").Count == 5 && !html.Contains("142 → 208"),
+            "Fixed replay avoids invented agent calls and upstream evidence");
         await Submit("today", false, "No playbook was applied", mode: "Memory");
         Check(html.Contains("4 of five workers returned in time") && html.Contains("12 min")
             && html.Contains("Lookup timed out") && !html.Contains("<h2>No match</h2>")

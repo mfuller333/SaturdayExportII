@@ -30,6 +30,8 @@ jobs:
         run: dotnet run --no-build -c Release -- sensitivity
       - name: Simulate one daily token budget and two hosted price tiers
         run: dotnet run --no-build -c Release -- budget
+      - name: Validate local HTTP reports at 1, 5, 10 and 20 clients
+        run: dotnet run --no-build -c Release -- benchmark
       - name: Test the optional ranking lab on the CPU
         run: dotnet run --project cuda -c Release -- --test
       - name: Verify the SQL Server vector example with LocalDB 2025 when available
