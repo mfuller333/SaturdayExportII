@@ -228,22 +228,22 @@ internal sealed class SqlLab
         return cmd.ExecuteScalar() as string ?? throw new ArgumentException("Unknown investigation ID.");
     }
     internal string Rescore(long id) => Read("""
-        SELECT (SELECT l.LessonName AS name,1.0-VECTOR_DISTANCE('cosine',i.QueryEmbedding,l.Embedding) AS score
+        SELECT ISNULL(CONVERT(nvarchar(max), (SELECT l.LessonName AS name,1.0-VECTOR_DISTANCE('cosine',i.QueryEmbedding,l.Embedding) AS score
             FROM ii.Incident i CROSS JOIN ii.Lesson l
             WHERE i.Id=@id AND i.ModelName=l.ModelName AND l.ReviewState='approved'
-            ORDER BY score DESC,l.LessonName FOR JSON PATH);
+            ORDER BY score DESC,l.LessonName FOR JSON PATH)), N'[]');
         """,id);
     internal string Show(long id) => Read("SELECT Body FROM ii.Report WHERE IncidentId=@id", id);
     internal string History() => Read("""
-        SELECT (SELECT TOP(100) Id AS id,Scenario AS scenario,Choice AS choice,CreatedUtc AS createdUtc
-                FROM ii.Incident ORDER BY Id DESC FOR JSON PATH);
+        SELECT ISNULL(CONVERT(nvarchar(max), (SELECT TOP(100) Id AS id,Scenario AS scenario,Choice AS choice,CreatedUtc AS createdUtc
+                FROM ii.Incident ORDER BY Id DESC FOR JSON PATH)), N'[]');
         """);
     internal string Lessons() => Read("""
-        SELECT (SELECT LessonName AS name,Revision AS revision,ReviewState AS [state],ApprovedRun AS approvedRun,Advice AS advice
-                FROM ii.Lesson ORDER BY LessonName FOR JSON PATH);
+        SELECT ISNULL(CONVERT(nvarchar(max), (SELECT LessonName AS name,Revision AS revision,ReviewState AS [state],ApprovedRun AS approvedRun,Advice AS advice
+                FROM ii.Lesson ORDER BY LessonName FOR JSON PATH)), N'[]');
         """);
     internal string Reviews() => Read("""
-        SELECT (SELECT LessonName AS name,Revision AS revision,IncidentId AS id,Decision AS decision,
-                       ReviewedBy AS reviewer,ReviewedUtc AS reviewedUtc FROM ii.Review ORDER BY ReviewId FOR JSON PATH);
+        SELECT ISNULL(CONVERT(nvarchar(max), (SELECT LessonName AS name,Revision AS revision,IncidentId AS id,Decision AS decision,
+                       ReviewedBy AS reviewer,ReviewedUtc AS reviewedUtc FROM ii.Review ORDER BY ReviewId FOR JSON PATH)), N'[]');
         """);
 }

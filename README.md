@@ -10,7 +10,9 @@
 
 The job finished successfully and still cost us half an hour. On Saturday the plan changed. Today the plan stayed the same. If a vector search returns Saturday’s answer again, who checks whether it still fits?
 
-This C# lab gives five bounded agents the same synthetic SQL Server incident. Each chooses follow-up tools based on its own observations. The coordinator recommends a next step and tells you how much time it still cannot explain. Start here or explore the [original Saturday Export repository](https://github.com/mfuller333/SaturdayExport).
+This C# lab gives five bounded agents the same synthetic SQL Server incident. Each chooses follow-up tools based on its own observations. The coordinator recommends a next step and tells you how much time it still cannot explain.
+
+In [Part I](https://github.com/mfuller333/SaturdayExport), one assistant learned which checks helped last Saturday. Here, five agents get a vote. Follow the wait from 142 to 208 and see why the best match can still be the wrong answer. The lab starts with its own examples, so you can jump in here.
 
 ## Choose your lab
 
