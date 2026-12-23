@@ -1,0 +1,81 @@
+name: SQL Server 2025 lab
+on:
+  workflow_dispatch:
+  push:
+    branches: ['lab/sql-server-2025']
+    paths:
+      - '.github/workflows/sql-lab.yml'
+      - '**/*.cs'
+      - '**/*.csproj'
+      - '**/*.sql'
+      - 'Test-SqlLab.sh'
+permissions:
+  contents: read
+jobs:
+  sql-lab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the SQL lab and check the portable demo
+        run: |
+          dotnet restore --locked-mode
+          dotnet build -c Release --no-restore -warnaserror
+          dotnet run -c Release --no-build -- test
+          dotnet build sql/agents/Agents.csproj -c Release -warnaserror
+      - name: Part II on a disposable SQL Server 2025 Developer instance
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          trap 'docker rm -fv lab-db lab-model >/dev/null 2>&1 || true' EXIT
+          export MSSQL_SA_PASSWORD="Lab9!$(openssl rand -hex 24)"
+          echo "::add-mask::$MSSQL_SA_PASSWORD"
+          image=mcr.microsoft.com/mssql/server@sha256:8b39805405ae65bd6342cc9e848ee8fe33f7af819b85899654610c368ebfb901
+          model=ollama/ollama@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d
+          docker pull -q "$model" & modelpull=$!
+          docker run -d --name lab-db -p 127.0.0.1:14339:1433 -e ACCEPT_EULA=Y -e MSSQL_PID=Developer -e MSSQL_MEMORY_LIMIT_MB=3072 -e MSSQL_SA_PASSWORD "$image"
+          export SQLCMDPASSWORD="$MSSQL_SA_PASSWORD"
+          sql() {
+            docker exec -i -e SQLCMDPASSWORD lab-db /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -l 4 -t 60 -I "$@"
+          }
+          for attempt in {1..60}; do
+            if sql -Q 'SELECT 1' >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          sql -Q "SELECT @@VERSION; IF CONVERT(int,SERVERPROPERTY('ProductMajorVersion')) <> 17 THROW 51300,'SQL Server 2025 required',1;"
+          wait "$modelpull"
+          docker run -d --name lab-model -p 127.0.0.1:11434:11434 -e OLLAMA_NO_CLOUD=1 "$model"
+          for attempt in {1..45}; do
+            if docker exec lab-model ollama list >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec lab-model ollama pull qwen3-embedding:0.6b > "$RUNNER_TEMP/model.log" 2>&1 || { tail -c 600 "$RUNNER_TEMP/model.log"; exit 1; }
+          docker exec lab-model ollama list
+          sql -Q 'CREATE DATABASE SaturdayExportII'
+          lab() { dotnet sql/agents/bin/Release/net10.0/Agents.dll "$@"; }
+          base='Server=127.0.0.1,14339;Database=SaturdayExportII;Encrypt=True;TrustServerCertificate=True'
+          export II_SQL="$base;User ID=sa;Password=$MSSQL_SA_PASSWORD"
+          lab init
+          lab init
+          # Run investigations as a database-scoped lab user, never as the provisioning account.
+          pwd="App9!$(openssl rand -hex 24)"
+          echo "::add-mask::$pwd"
+          sql -d SaturdayExportII <<SQL
+          CREATE LOGIN lab_user WITH PASSWORD='$pwd';
+          GO
+          CREATE USER lab_user FOR LOGIN lab_user;
+          GRANT SELECT, INSERT, UPDATE ON SCHEMA::ii TO lab_user;
+          GO
+          SQL
+          export II_SQL="$base;User ID=lab_user;Password=$pwd"
+          unset SQLCMDPASSWORD MSSQL_SA_PASSWORD
+          lab test
+          lab history | jq -e 'length == 7 and .[0].id == 7'
+          lab show 1 | jq -e '(.evidence | length) == 5 and .scenario == "saturday" and .choice == "plan"'
+          echo "PASS saved reports survived a fresh process"

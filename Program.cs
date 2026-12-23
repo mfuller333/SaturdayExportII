@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.DataProtection;
 if (args is ["mcp"])
 {
     // Protocol messages only on stdout. Do not start the browser server.
-    await MemoryMcp.RunAsync(new Store("console.sqlite"));
+    await MemoryMcp.RunAsync(new Store("console.sqlite").ReadApproved);
     return;
 }
 bool testing = args is ["test"];

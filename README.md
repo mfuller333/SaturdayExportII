@@ -1,6 +1,6 @@
 # Saturday Export II · Five agents, one assistant
 
-**[Play the Part II simulator →](https://mfuller333.github.io/SaturdayExportII/)** · [Read Part II](https://sqlinsider.com/2026/12/22/beyond-bedrock-building-an-ai-assistant-that-learns/) · [Windows download](#windows-download) · [C# app](#run-it-locally) · [Memory](docs/MEMORY.md) · [Token budget](#budget-the-explanation) · [SQL](#optional-sql-server-2025-exercise) · [Training](cuda/TRAINING.md) · [CUDA](cuda/README.md) · [Build checks](https://github.com/mfuller333/SaturdayExportII/actions)
+**[Play the Part II simulator →](https://mfuller333.github.io/SaturdayExportII/)** · [Read Part II](https://sqlinsider.com/2026/12/22/beyond-bedrock-building-an-ai-assistant-that-learns/) · [Windows download](#windows-download) · [C# demo](#run-it-locally) · [Memory](docs/MEMORY.md) · [Token budget](#budget-the-explanation) · [Full SQL lab](sql/agents/README.md) · [Training](cuda/TRAINING.md) · [CUDA](cuda/README.md) · [Build checks](https://github.com/mfuller333/SaturdayExportII/actions)
 
 [![Try the lab with five detective cats investigating a delayed export](wwwroot/agents-daylight.gif)](https://mfuller333.github.io/SaturdayExportII/)
 
@@ -12,6 +12,16 @@ The job finished successfully and still cost us half an hour. On Saturday the pl
 
 This C# lab gives five bounded agents the same synthetic SQL Server incident. Each chooses follow-up tools based on its own observations. The coordinator recommends a next step and tells you how much time it still cannot explain. Start here or explore the [original Saturday Export repository](https://github.com/mfuller333/SaturdayExport).
 
+## Choose your lab
+
+| What you want | How to run it | What survives |
+|---|---|---|
+| Play the case | [Browser simulator](https://mfuller333.github.io/SaturdayExportII/) | Recorded examples only |
+| Test SQL on a GitHub VM | [Run the 15-minute maximum workflow](sql/agents/README.md#use-a-github-vm-for-one-investigation) | Test logs. The temporary database is removed |
+| Keep your history | [Full SQL lab](sql/agents/README.md#keep-the-evidence-on-your-own-computer) · [SQL Server 2025 Developer download](https://www.microsoft.com/en-us/sql-server/sql-server-downloads) | Evidence, reports and reviewed lessons in SQL Server |
+
+The full lab runs five C# agents with local Ollama `qwen3-embedding:0.6b` and SQL Server 2025 native 1,024-dimensional vectors. Use the current source and the [SQL setup guide](sql/agents/README.md). SQLite is confined to the portable demo. Its files do not feed the SQL database.
+
 ## Play in your browser
 
 [Start the investigation](https://mfuller333.github.io/SaturdayExportII/) with no installation. Choose a lead, open each investigator’s trace and decide what to check next. Approve Saturday’s diagnostic check in the simulation and see why the same advice falls apart today. Try 299 and 300 seconds, withhold one agent’s findings or [test the load and token budget](https://mfuller333.github.io/SaturdayExportII/#budget).
@@ -22,7 +32,7 @@ The browser replays nine synthetic cases from the C# engine. The six segments on
 
 [Open the first case](lab/README.md), pick a suspect and see whether your diagnosis survives the second run. The four-step walkthrough uses recorded findings. It runs entirely inside GitHub and saves no answers. To watch real threads overlap and keep your own reviewed check, run the app below.
 
-## Windows download
+## Windows download\n\nThis package runs the portable SQLite demo. For the SQL Server lab use the source instructions above.
 
 1. Open [C# investigation checks](https://github.com/mfuller333/SaturdayExportII/actions/workflows/checks.yml). Choose a successful **main** push, then select **SaturdayExportII-win-x64** under **Artifacts**. Sign in with repository access. Each build stays available for 14 days.
 2. Extract the whole ZIP into a writable folder. Run **SaturdayExportII.exe** on Windows x64. The package includes the .NET runtime.
@@ -138,10 +148,10 @@ The trace reports managed thread IDs and the overlap across all workers. Each wo
 1. [Investigation.cs](Investigation.cs) gives five workers the same snapshot. Timing measures the delay. Locks identifies a blocker. Plan checks changes and reads. Load order compares statistics with the load. Memory ranks approved checks.
 2. The coordinator collects completed findings until all five return or the deadline expires. A named blocker and at least 300 seconds of waiting take priority. Otherwise a changed plan, at least five times the usual reads and statistics collected before the load can justify a plan review. Missing required evidence leaves the case open.
 3. A lesson may supply advice only when its name agrees with the decision and its cosine similarity reaches 0.70. These are adjustable teaching thresholds.
-4. [Store.cs](Store.cs) records the investigation in one SQLite transaction. Incident holds the facts and recommendation. Evidence holds five timed results. AgentTrace stores the individual tool paths for adaptive runs. Lesson holds the coordinates, revision, approval and reviewed run. ReviewedExample pairs a lesson revision with supporting and contradicting examples. Workers never write to storage.
+4. In the portable demo, [Store.cs](Store.cs) records the investigation in one SQLite transaction. Incident holds the facts and recommendation. Evidence holds five timed results. AgentTrace stores the individual tool paths for adaptive runs. Lesson holds the coordinates, revision, approval and reviewed run. ReviewedExample pairs a lesson revision with supporting and contradicting examples. Workers never write to storage.
 5. [The Razor page](Pages/Index.cshtml) displays the comparison, thread activity and expandable evidence. [Program.cs](Program.cs) exposes both the console and local web modes.
 
-Open dashboard.sqlite or console.sqlite with a SQLite viewer after a run. To restart, stop the lab and move the corresponding file to a backup folder. Do not commit generated files.
+For the demo only, open dashboard.sqlite or console.sqlite with a SQLite viewer after a run. To restart, stop the lab and move the corresponding file to a backup folder. Do not commit generated files.
 
 ```sql
 SELECT i.id, i.label, i.decision, e.agent, e.thread_id, e.result

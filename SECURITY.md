@@ -1,6 +1,6 @@
 # Running this lab safely
 
-Use invented examples on a computer you trust. The C# app starts an HTTP listener at `127.0.0.1:8765` for one local user. Keep the port on loopback. Avoid port forwarding, reverse proxies and shared hosts. Anyone with access to the same user account can inspect the files.
+Use invented examples on a computer you trust. The portable C# demo starts an HTTP listener at `127.0.0.1:8765` for one local user. Keep the port on loopback. Avoid port forwarding, reverse proxies and shared hosts. Anyone with access to the same user account can inspect the files.
 
 The application checks the host and browser origin, validates form tokens and limits request sizes. It stores incident facts, decisions and reviewed checks in unencrypted local SQLite files outside the web root. Stop the program before moving or deleting these files. A review records advice locally. The program has no production connectors or remediation commands.
 
@@ -20,3 +20,4 @@ Use GitHub's private vulnerability reporting option if available. Otherwise cont
 Each agent can make at most six permitted read-only calls on the same synthetic snapshot. The [MCP tool](docs/MEMORY.md) uses local standard input and output with a fixed, read-only SQLite connection. Any local client you configure can see approved suggestions. Only connect clients you trust. A tool call cannot approve a lesson, issue SQL or request a different file. Keep local database files under the control of one trusted account.
 
 The optional [CUDA exercise](cuda/README.md) runs native code only with explicit GPU selection. Compile it from a reviewed checkout. The app loads the matching native module from the application directory. Never place an untrusted binary beside it.
+\n## SQL Server 2025 investigations\n\nUse the [dedicated lab](sql/agents/README.md) only on an isolated test instance. It persists synthetic evidence and review history. Fixed synthetic descriptions go to the local Ollama embedding service. Keep database access private and separate from production. The GitHub workflow accepts the Developer license for a disposable instance, generates temporary credentials and publishes no database or model artifacts.\n

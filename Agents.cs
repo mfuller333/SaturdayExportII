@@ -5,14 +5,15 @@ public record AgentTrace(string Goal, AgentStep[] Steps, string StopReason, bool
 public static class Investigators
 {
     public static AgentTrace Run(string name, Facts facts, Lesson[] approved, int budget = 6,
-        int waitThresholdSeconds = 300, CancellationToken cancellationToken = default)
+        int waitThresholdSeconds = 300, CancellationToken cancellationToken = default,
+        Match[]? ranked = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(budget);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(budget, 6);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(waitThresholdSeconds);
         ArgumentNullException.ThrowIfNull(facts);
         ArgumentNullException.ThrowIfNull(approved);
-        return new Worker(facts, approved, waitThresholdSeconds).Run(name, budget, cancellationToken);
+        return new Worker(facts, approved, waitThresholdSeconds, ranked).Run(name, budget, cancellationToken);
     }
 
     // A policy yields exactly one proposed read. The loop checks permission to spend
@@ -35,7 +36,7 @@ public static class Investigators
     }
 
     // Per-run state. No shared mutable scratchpad, tool supplied by the user or write capability.
-    private sealed class Worker(Facts f, Lesson[] approved, int threshold)
+    private sealed class Worker(Facts f, Lesson[] approved, int threshold, Match[]? ranked)
     {
         private bool? signal;
         private int? delay, head;
@@ -217,7 +218,7 @@ public static class Investigators
         private Probe<Match[]> Search(string? topic = null) => new("search_reviewed_lessons",
             topic == null ? "Rank approved checks by cosine similarity."
                 : $"Look for advisory context about {topic} after collecting evidence.",
-            () => MemoryMcp.Search(approved, f.X, f.Y),
+            () => ranked ?? MemoryMcp.Search(approved, f.X, f.Y),
             items =>
             {
                 var relevant = items.Where(m => topic == null ||
@@ -233,7 +234,7 @@ public static class Investigators
         {
             var query = new Probe<(double X, double Y)>("case.vector",
                 "Require a finite, nonzero query before searching.", () => (f.X, f.Y),
-                q => $"[{q.X}, {q.Y}]");
+                q => ranked == null ? $"[{q.X}, {q.Y}]" : "SQL Server · 1024-dimensional case embedding");
             yield return query;
             var (x, y) = query.Value;
             if (!double.IsFinite(x) || !double.IsFinite(y) || (x == 0 && y == 0))

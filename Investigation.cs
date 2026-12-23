@@ -41,6 +41,14 @@ public record Finding(string Agent, int ThreadId, double StartMs, double EndMs, 
 public record Report(long Id, string Scenario, Facts Facts, Finding[] Evidence,
     Match[] Ranking, string Choice, string Advice)
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Match[]? TeachingRanking { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? EmbeddingModel { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? EmbeddingDimensions { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? EmbeddedQuestion { get; init; }
     public double Overlap => Math.Max(0,
         Evidence.Min(e => e.EndMs) - Evidence.Max(e => e.StartMs));
 }
@@ -62,7 +70,7 @@ public static class Investigation
 
     internal static async Task<Report> RunCore(string scenario, Facts f, Lesson[] approved, bool trace,
         int waitThresholdSeconds = 300, bool fixedChecks = false,
-        Action<string, CancellationToken>? beforeChecks = null)
+        Action<string, CancellationToken>? beforeChecks = null, Match[]? ranked = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(waitThresholdSeconds);
         // One shared deadline includes worker startup, the barrier and all reads.
@@ -82,7 +90,7 @@ public static class Investigation
                 beforeChecks?.Invoke(name, token); // Controlled demonstrations of delayed reads.
                 token.ThrowIfCancellationRequested();
                 var path = fixedChecks ? null : Investigators.Run(name, f, approved,
-                    waitThresholdSeconds: waitThresholdSeconds, cancellationToken: token);
+                    waitThresholdSeconds: waitThresholdSeconds, cancellationToken: token, ranked: ranked);
                 T value = path is null ? baseline() : result(path);
                 string detail = explain(value);
                 token.ThrowIfCancellationRequested();
@@ -112,7 +120,7 @@ public static class Investigation
             path => path.Signal,
             v => v switch { true => "Statistics before load", false => "Statistics after load",
                 null => "Missing load time" });
-        var memory = Agent("Memory", () => MemoryMcp.Search(approved, f.X, f.Y),
+        var memory = Agent("Memory", () => ranked ?? MemoryMcp.Search(approved, f.X, f.Y),
             path => path.Matches ?? [],
             list => string.Join(" · ", list.Select(m => $"{m.Lesson.Name} {m.Score:F2}")));
 

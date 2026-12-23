@@ -48,15 +48,46 @@ public static class MemoryMcp
         annotations = new { readOnlyHint = true, destructiveHint = false, openWorldHint = false }
     };
 
-    public static async Task RunAsync(Store store)
+    private static readonly object SemanticDescriptor = new
+    {
+        name = Tool,
+        description = "Find approved lessons for a synthetic Part II case using local Qwen3 and SQL Server 2025.",
+        inputSchema = new
+        {
+            type = "object",
+            properties = new
+            {
+                scenario = new { type = "string", @enum = new[] { "saturday", "today", "both", "unknown" } },
+                limit = new { type = "integer", minimum = 1, maximum = MaxResults, @default = MaxResults }
+            },
+            required = new[] { "scenario" }, additionalProperties = false
+        },
+        annotations = new { readOnlyHint = true, destructiveHint = false, openWorldHint = false }
+    };
+
+    public static async Task RunSemanticAsync(Func<string, int, Match[]> semantic)
     {
         using var input = Console.OpenStandardInput();
         using var output = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false));
-        await ServeAsync(store.ReadApproved, input, output);
+        await ServeSearchAsync(null, input, output, semantic);
+    }
+
+    public static Task RunAsync(Func<Lesson[]> readApproved) =>
+        RunSearchAsync((x, y, limit) => Search(readApproved(), x, y, limit));
+
+    public static async Task RunSearchAsync(Func<double, double, int, Match[]> search)
+    {
+        using var input = Console.OpenStandardInput();
+        using var output = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false));
+        await ServeSearchAsync(search, input, output);
     }
 
     // A fixed-size frame prevents an unterminated or oversized input from growing without bound.
-    internal static async Task ServeAsync(Func<Lesson[]> readApproved, Stream input, TextWriter output)
+    internal static Task ServeAsync(Func<Lesson[]> readApproved, Stream input, TextWriter output) =>
+        ServeSearchAsync((x, y, limit) => Search(readApproved(), x, y, limit), input, output);
+
+    internal static async Task ServeSearchAsync(Func<double, double, int, Match[]>? search,
+        Stream input, TextWriter output, Func<string,int,Match[]>? semantic = null)
     {
         var phase = Phase.New;
         var buffer = new byte[4096];
@@ -81,7 +112,7 @@ public static class MemoryMcp
                     response = oversized ? Error(null, -32600, "Message exceeds 16 KiB.")
                         : Dispatch(JsonElement.Parse(frame.AsSpan(0, used),
                             new JsonDocumentOptions { MaxDepth = 16, AllowDuplicateProperties = false }),
-                            ref phase, readApproved);
+                            ref phase, search, semantic);
                 }
                 catch (Exception ex) when (ex is JsonException or InvalidOperationException)
                 {
@@ -105,7 +136,8 @@ public static class MemoryMcp
     private static string? Text(JsonElement obj, string name) =>
         Field(obj, name) is { ValueKind: JsonValueKind.String } value ? value.GetString() : null;
 
-    private static object? Dispatch(JsonElement request, ref Phase phase, Func<Lesson[]> readApproved)
+    private static object? Dispatch(JsonElement request, ref Phase phase, Func<double, double, int, Match[]>? search,
+        Func<string, int, Match[]>? semantic)
     {
         if (Text(request, "jsonrpc") != "2.0" || Text(request, "method") is not string method)
             return Error(null, -32600, "Invalid JSON-RPC request.");
@@ -147,7 +179,7 @@ public static class MemoryMcp
             });
         }
         if (phase != Phase.Ready) return Error(id, -32002, "Complete the initialization handshake first.");
-        if (method == "tools/list") return Ok(new { tools = new[] { Descriptor } });
+        if (method == "tools/list") return Ok(new { tools = new[] { semantic == null ? Descriptor : SemanticDescriptor } });
         if (method != "tools/call") return Error(id, -32601, "Method not found.");
         if (Text(parameters, "name") != Tool) return Invalid("Unknown tool.");
 
@@ -156,19 +188,28 @@ public static class MemoryMcp
         var y = Field(args, "y");
         var size = Field(args, "limit");
         int limit = MaxResults;
-        if (x.ValueKind != JsonValueKind.Number || y.ValueKind != JsonValueKind.Number
-            || !x.TryGetDouble(out var qx) || !y.TryGetDouble(out var qy)
-            || !double.IsFinite(qx) || !double.IsFinite(qy) || (qx == 0 && qy == 0)
-            || (size.ValueKind != JsonValueKind.Undefined
+        if ((size.ValueKind != JsonValueKind.Undefined
                 && (size.ValueKind != JsonValueKind.Number || !size.TryGetInt32(out limit)))
-            || limit is < 1 or > MaxResults
-            || args.EnumerateObject().Any(p => p.Name is not ("x" or "y" or "limit")))
-            return Invalid("Provide finite x and y, not both zero, and optionally an integer limit from 1 to 5.");
+            || limit is < 1 or > MaxResults)
+            return Invalid("Provide an integer limit from 1 to 5.");
+        double qx = 0, qy = 0;
+        var scenario = Text(args, "scenario");
+        if (semantic == null)
+        {
+            if (x.ValueKind != JsonValueKind.Number || y.ValueKind != JsonValueKind.Number
+                || !x.TryGetDouble(out qx) || !y.TryGetDouble(out qy)
+                || !double.IsFinite(qx) || !double.IsFinite(qy) || (qx == 0 && qy == 0)
+                || args.EnumerateObject().Any(p => p.Name is not ("x" or "y" or "limit")))
+                return Invalid("Provide finite x and y, not both zero, and optionally an integer limit from 1 to 5.");
+        }
+        else if (scenario is not ("saturday" or "today" or "unknown" or "both")
+            || args.EnumerateObject().Any(p => p.Name is not ("scenario" or "limit")))
+            return Invalid("Choose a named Part II scenario and optional limit.");
 
         object Failure(string text) => Ok(new { isError = true, content = new[] { new { type = "text", text } } });
         try
         {
-            var matches = Search(readApproved(), qx, qy, limit).Select(m => new
+            var matches = (semantic != null ? semantic(scenario!, limit) : search!(qx, qy, limit)).Select(m => new
             {
                 name = m.Lesson.Name, score = m.Score, revision = m.Lesson.Revision, advice = m.Lesson.Advice,
                 examples = m.Lesson.Examples.Select(e => new
