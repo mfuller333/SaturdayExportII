@@ -1,10 +1,10 @@
 :root {
-    --ink: #153531;
-    --muted: #48635e;
-    --pine: #103834;
-    --green: #116655;
-    --line: #d6e1db;
-    --mint: #edf6f1;
+    --ink: #132d3d;
+    --muted: #395569;
+    --pine: #12334a;
+    --green: #006b63;
+    --line: #d7e3eb;
+    --mint: #e7f7f4;
     --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
     --pad: clamp(16px, 3vw, 28px);
 }
@@ -12,13 +12,13 @@
 [hidden], p:empty { display: none !important }
 body {
     margin: 0;
-    background: #f6f5ee;
+    background: #fff;
     color: var(--ink);
     font: 16px/1.52 "Segoe UI", system-ui, sans-serif;
     overflow-wrap: anywhere;
 }
-main, nav { width: min(1100px, 92%); margin: auto }
-header { background: var(--pine); color: white }
+main, nav { width: min(1120px, 92%); margin: auto }
+header { border-bottom: 1px solid var(--line) }
 nav, .split, .brand, .links, .actions {
     display: flex;
     align-items: center;
@@ -29,25 +29,24 @@ nav { justify-content: center; padding-block: 12px }
 .split { justify-content: space-between }
 .links { gap: clamp(14px, 2.5vw, 28px); font-size: .9rem }
 a { color: var(--green); font-weight: 600; text-underline-offset: 4px }
-nav a { color: #e7f8f1; text-decoration: none }
+nav a { color: var(--ink); text-decoration: none; display: flex; align-items: center; min-height: 44px }
 nav a:hover, footer a:hover { text-decoration: underline }
-.brand { gap: 5px; color: white; font-size: 1.18rem; letter-spacing: -.025em }
+.brand { gap: 5px; font-size: 1.25rem; letter-spacing: -.035em; font-weight: 750 }
 .brand svg { margin-right: 6px }
-.brand span { color: #ffd295 }
 .skip { position: absolute; top: -10rem; padding: 12px; background: white; z-index: 2 }
 .skip:focus { top: 8px; left: 8px }
 :focus-visible { outline: 3px solid #0a78c2; outline-offset: 3px }
-nav a:focus-visible, #cover:focus-visible { outline-color: #89edff }
+#cover:focus-visible { outline-color: #89edff }
 section, details, h2 { scroll-margin-block-start: 14px }
 h1, h2, h3, p, figure, dl, dd { margin: 0 }
-h1, h2, #verdict { font: normal 2rem/1.1 Georgia, serif; letter-spacing: -.035em }
-h1 { font-size: clamp(2.65rem, 5.3vw, 4.1rem); line-height: 1.01; margin: 10px 0 14px }
+h1, h2, #verdict { font: 730 2rem/1.14 "Segoe UI", system-ui, sans-serif; letter-spacing: -.04em }
+h1 { font-size: clamp(2.35rem, 5vw, 3.8rem); line-height: 1.04; letter-spacing: -.055em; margin: 10px 0 14px }
 h2, #verdict { margin-top: 5px; font-size: clamp(1.75rem, 3vw, 2.2rem) }
 h3 { line-height: 1.3; font-size: 1.18rem }
 p { color: var(--muted); margin-top: 10px }
 .eyebrow {
     font: 700 .74rem/1.45 var(--mono);
-    color: #246b5d;
+    color: #006b63;
     text-transform: uppercase;
     letter-spacing: .085em;
 }
@@ -82,6 +81,9 @@ button:disabled, select:disabled { opacity: .58; cursor: default }
 }
 .hero p { max-width: 43ch; font-size: clamp(1rem, 1.55vw, 1.13rem) }
 .hero .actions { margin-top: 18px; column-gap: 18px }
+.hero .previous, .hint { font-size: .875rem }
+.hero .previous { margin-top: 16px }
+.hint { margin-top: 5px }
 figure { position: relative }
 picture, img { display: block; width: 100%; height: auto }
 img { border-radius: 14px; box-shadow: 0 5px 18px #12383612 }
@@ -102,7 +104,7 @@ img { border-radius: 14px; box-shadow: 0 5px 18px #12383612 }
     border-radius: 16px;
     background: white;
     padding: var(--pad);
-    box-shadow: 0 3px 8px #10383405;
+    box-shadow: 0 5px 18px #153b5610;
 }
 .top .actions { flex: 1 1 100% }
 #scenario { flex: 1 }
@@ -202,7 +204,7 @@ details.card[open] > summary { border-bottom: 1px solid var(--line) }
 footer { margin: 30px 0; padding-top: 18px; border-top: 1px solid #c4d5ce; font-size: .9rem }
 
 @media (min-width: 580px) {
-    nav { justify-content: space-between; min-height: 70px }
+    nav { justify-content: space-between; min-height: 74px }
     .top .actions { flex: initial }
     .experiments, .load-costs { grid-template-columns: repeat(3, 1fr) }
 }
@@ -215,6 +217,16 @@ footer { margin: 30px 0; padding-top: 18px; border-top: 1px solid #c4d5ce; font-
         padding: 13px 10px;
     }
     .trace { padding: 16px 24px }
+}
+@media (max-width: 579px) {
+    nav { gap: 0; flex-direction: column; padding-block: 6px }
+    nav .links { justify-content: center; column-gap: 20px }
+    .hero { gap: 18px }
+    .hero .actions a { display: flex; align-items: center; min-height: 44px }
+    .card { padding-inline: 14px }
+    .track summary { padding-inline: 0 }
+    #scenario { min-height: 44px; font-size: 1rem }
+    #decision, #report { padding: 12px }
 }
 @media (max-width: 520px) {
     .player, .player .actions { width: 100% }

@@ -5,10 +5,14 @@
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="referrer" content="no-referrer">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; script-src 'self'; connect-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
-    <title>Saturday Export II · Five agents, one investigation</title>
+    <title>Five agents. One assistant. · Saturday Export II | SQL Server Insider</title>
     <meta name="description" content="Replay five C# investigators in your browser. Trace a SQL Server wait, test a perfect vector match and decide what to check next. No setup required.">
+    <link rel="canonical" href="https://mfuller333.github.io/SaturdayExportII/">
+    <meta property="og:title" content="Five agents. One assistant.">
+    <meta property="og:description" content="Two late exports. One perfect vector match. Can you spot the wrong suspect? Try the five-agent SQL Server lab in your browser.">
+    <meta property="og:image:alt" content="Five detective cats review a glowing SQL Server embedding.">
     <meta property="og:image" content="https://mfuller333.github.io/SaturdayExportII/agents.gif">
-    <link rel="stylesheet" href="lab.css">
+    <link rel="stylesheet" href="lab.css?v=2">
     <script src="lab.js" defer></script>
     <script src="load.js" defer></script>
 </head>
@@ -26,35 +30,36 @@
                 <path stroke="#263b32" fill="none" stroke-width="2" d="m34 39 2 2 2-2m-2 2q-2 6-6 2m6-2q2 6 6 2"/>
                 <path stroke="#ffe2ab" d="m19 39-17-3m17 7L3 47m50-8 17-3m-17 7 16 4"/>
             </svg>
-            Saturday Export <span>II</span>
+            SQL Server Insider
         </a>
         <div class="links">
-            <a href="https://mfuller333.github.io/SaturdayExport/">Part I lab</a>
+            <a href="https://sqlinsider.com/labs/">All labs</a>
             <a href="https://sqlinsider.com/2026/12/22/beyond-bedrock-building-an-ai-assistant-that-learns/">Read Part II</a>
-            <a href="https://github.com/mfuller333/SaturdayExportII">GitHub ↗</a>
+            <a href="https://github.com/mfuller333/SaturdayExportII">Source code ↗</a>
         </div>
     </nav>
 </header>
 <main>
     <section class="hero">
         <div>
-            <div class="eyebrow">SQL Server 2025 &nbsp; / &nbsp; Investigation lab</div>
-            <h1>Same delay.<br>Same culprit?</h1>
-            <p>The same export took 84 minutes two Saturdays in a row. It usually takes 54. Would you trust last week’s fix?</p>
+            <div class="eyebrow">Saturday Export · Part II</div>
+            <h1>Five agents.<br>One assistant.</h1>
+            <p>Two Saturdays. Two 84-minute exports. Same 30-minute delay. Last week’s fix scores a perfect 1.00. Before I run it again, I’d like a second opinion. Or five.</p>
             <div class="actions">
                 <button id="start" class="primary" disabled>▶ &nbsp; Run five agents</button>
                 <a href="#budget">Simulate load ↓</a>
             </div>
+            <p class="previous">New here? <a href="https://mfuller333.github.io/SaturdayExport/">Start with the Part I lab</a>.</p>
         </div>
         <figure>
             <picture><source id="motion" media="(prefers-reduced-motion: no-preference)" srcset="agents.gif">
                 <img width="1280" height="670" src="agents.png" alt="Five detective cats study a SQL Server embedding as it pulses out to their screens.">
             </picture>
-            <button id="cover" hidden>Pause cover</button>
+            <button id="cover" type="button" hidden>Pause cover</button>
         </figure>
     </section>
     <noscript><p>Enable JavaScript to play the simulator or <a href="https://github.com/mfuller333/SaturdayExportII/blob/main/lab/README.md">take the step-by-step case</a>.</p></noscript>
-    <section id="lab" class="card" aria-labelledby="case">
+    <section id="lab" tabindex="-1" class="card" aria-labelledby="case">
         <div class="split top">
             <div>
                 <div class="eyebrow">C# replay &nbsp; / &nbsp; Synthetic evidence</div>
@@ -81,7 +86,8 @@
                 </select>
             </div>
         </div>
-        <p id="brief">Five investigators get the same case. Each can make up to six read-only tool calls before the shared two-second deadline.</p>
+        <p id="brief">Choose a case. Run the investigation or step through the evidence one read at a time.</p>
+        <p class="hint">Open any row to see each decision. Each agent gets up to six read-only tool calls. All five share a two-second deadline.</p>
         <div id="tracks" class="tracks"></div>
         <div class="split player">
             <div class="actions">
@@ -174,9 +180,19 @@
         <p>Reviewing a check switches examples in this tab. Nothing is saved to a database. The cases use two illustrative vector coordinates. You can <a href="https://github.com/mfuller333/SaturdayExportII/blob/main/Vector.sql">try the SQL Server 2025 query</a> on your own test instance.</p>
         <p>To start five real workers, keep your own reviews and run the HTTP benchmark, <a href="https://github.com/mfuller333/SaturdayExportII#run-it-locally">run the C# lab locally</a>. For a text-only version, <a href="https://github.com/mfuller333/SaturdayExportII/blob/main/lab/README.md">follow the case on GitHub</a>.</p>
     </details>
+    <section class="notes" aria-labelledby="next-story">
+        <div class="eyebrow">Saturday Export · Up next</div>
+        <h2 id="next-story">Where did those 12 minutes go?</h2>
+        <p>The clock says we lost 30 minutes. Blocking explains 18. Before I blame the disk for the rest, I’d like to see its time card.</p>
+        <p><a href="https://sqlinsider.com/#part-three">See what’s coming in Part III →</a></p>
+    </section>
     <footer class="split">
         <a href="https://sqlinsider.com/#about">Michael Fuller · SQL Server Insider</a>
-        <div class="links"><a href="https://sqlinsider.com/labs/">All labs</a><a href="https://github.com/mfuller333/SaturdayExportII#run-it-locally">Build it in C# ↗</a></div>
+        <div class="links">
+            <a href="https://sqlinsider.com/2026/12/16/how-im-using-sql-server-2025-to-build-ai-that-learns-without-retraining-the-llm/">Read Part I</a>
+            <a href="https://sqlinsider.com/2026/12/22/beyond-bedrock-building-an-ai-assistant-that-learns/">Read Part II</a>
+            <a href="https://github.com/mfuller333/SaturdayExportII#run-it-locally">Build it in C# ↗</a>
+        </div>
     </footer>
 </main>
 </body>
