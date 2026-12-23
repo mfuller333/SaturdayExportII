@@ -1,6 +1,6 @@
 # Saturday Export II · Five agents, one assistant
 
-**[Play the Part II simulator →](https://mfuller333.github.io/SaturdayExportII/)** · [Read Part II](https://sqlinsider.com/2026/12/22/beyond-bedrock-building-an-ai-assistant-that-learns/) · [Windows download](#windows-download) · [C# demo](#run-it-locally) · [Memory](docs/MEMORY.md) · [Token budget](#budget-the-explanation) · [Full SQL lab](sql/agents/README.md) · [Training](cuda/TRAINING.md) · [CUDA](cuda/README.md) · [Build checks](https://github.com/mfuller333/SaturdayExportII/actions)
+**[Play the Part II simulator →](https://mfuller333.github.io/SaturdayExportII/)** · [Read Part II](https://sqlinsider.com/2026/12/22/beyond-bedrock-building-an-ai-assistant-that-learns/) · [Download the source ZIP](https://github.com/mfuller333/SaturdayExportII/archive/refs/heads/main.zip) · [SQLite demo](#portable-sqlite-demo) · [Memory](docs/MEMORY.md) · [Token budget](#budget-the-explanation) · [Full SQL lab](https://github.com/mfuller333/SaturdayExportII/blob/main/sql/agents/README.md) · [Training](cuda/TRAINING.md) · [CUDA](cuda/README.md) · [Build checks](https://github.com/mfuller333/SaturdayExportII/actions)
 
 [![Try the lab with five detective cats investigating a delayed export](wwwroot/agents-daylight.gif)](https://mfuller333.github.io/SaturdayExportII/)
 
@@ -19,10 +19,10 @@ In [Part I](https://github.com/mfuller333/SaturdayExport), one assistant learned
 | What you want | How to run it | What survives |
 |---|---|---|
 | Play the case | [Browser simulator](https://mfuller333.github.io/SaturdayExportII/) | Recorded examples only |
-| Test SQL on a GitHub VM | [Run the 15-minute maximum workflow](sql/agents/README.md#use-a-github-vm-for-one-investigation) | Test logs. The temporary database is removed |
-| Keep your history | [Full SQL lab](sql/agents/README.md#keep-the-evidence-on-your-own-computer) · [SQL Server 2025 Developer download](https://www.microsoft.com/en-us/sql-server/sql-server-downloads) | Evidence, reports and reviewed lessons in SQL Server |
+| Test SQL on a GitHub VM | [Run the 15-minute maximum workflow](https://github.com/mfuller333/SaturdayExportII/blob/main/sql/agents/README.md#use-a-github-vm-for-one-investigation) | Test logs. The temporary database is removed |
+| Keep your history | [Full SQL lab](https://github.com/mfuller333/SaturdayExportII/blob/main/sql/agents/README.md#keep-the-evidence-on-your-own-computer) · [SQL Server 2025 Developer download](https://www.microsoft.com/en-us/sql-server/sql-server-downloads) | Evidence, reports and reviewed lessons in SQL Server |
 
-The full lab runs five C# agents with local Ollama `qwen3-embedding:0.6b` and SQL Server 2025 native 1,024-dimensional vectors. Use the current source and the [SQL setup guide](sql/agents/README.md). SQLite is confined to the portable demo. Its files do not feed the SQL database.
+The full lab runs five C# agents with local Ollama `qwen3-embedding:0.6b` and SQL Server 2025 native 1,024-dimensional vectors. Use the current source and the [SQL setup guide](https://github.com/mfuller333/SaturdayExportII/blob/main/sql/agents/README.md). SQLite is confined to the portable demo. Its files do not feed the SQL database.
 
 ## Play in your browser
 
@@ -32,15 +32,13 @@ The browser replays nine synthetic cases from the C# engine. The six segments on
 
 ## Play in GitHub
 
-[Open the first case](lab/README.md), pick a suspect and see whether your diagnosis survives the second run. The four-step walkthrough uses recorded findings. It runs entirely inside GitHub and saves no answers. To watch real threads overlap and keep your own reviewed check, run the app below.
-
-## Windows download\n\nThis package runs the portable SQLite demo. For the SQL Server lab use the source instructions above.
-
-1. Open [C# investigation checks](https://github.com/mfuller333/SaturdayExportII/actions/workflows/checks.yml). Choose a successful **main** push, then select **SaturdayExportII-win-x64** under **Artifacts**. Sign in with repository access. Each build stays available for 14 days.
-2. Extract the whole ZIP into a writable folder. Run **SaturdayExportII.exe** on Windows x64. The package includes the .NET runtime.
-3. Open `http://127.0.0.1:8765/` in your browser and choose **Saturday**. Press Ctrl+C in the console when you finish.
+[Open the first case](lab/README.md), pick a suspect and see whether your diagnosis survives the second run. The four-step walkthrough uses recorded findings. It runs entirely inside GitHub and saves no answers.
 
 ## Run it locally
+
+[Download the source ZIP](https://github.com/mfuller333/SaturdayExportII/archive/refs/heads/main.zip), extract it and follow the [SQL Server 2025 lab](https://github.com/mfuller333/SaturdayExportII/blob/main/sql/agents/README.md) instructions. Use the project in `sql/agents` to run five workers and save your reviewed checks.
+
+## Portable SQLite demo
 
 Install the [.NET 10 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). Open a terminal in the folder containing SaturdayExportII.csproj. The first restore downloads the locked NuGet packages. After that the exercise runs locally with no external model, database server or cloud credentials.
 
@@ -85,7 +83,7 @@ The [deadline tests](DeadlineChecks.cs) hold workers past the cutoff and check t
 
 ## Budget the explanation
 
-The investigation uses zero LLM tokens. The [C# budget simulator](Budget.cs) asks what one optional plain-English summary would cost. It makes no network calls. After the Release build, run the following command or use `SaturdayExportII.exe budget` in the Windows package.
+The investigation uses zero LLM tokens. The [C# budget simulator](Budget.cs) asks what one optional plain-English summary would cost. It makes no network calls. After the Release build, run the following command.
 
 ```console
 dotnet run -c Release --no-build -- budget
@@ -130,7 +128,7 @@ The last three rows assume you approved Saturday. The vectors are two illustrati
 
 ![One assistant dispatches five checks, gathers evidence and reports the unexplained time](docs/flow.gif)
 
-## Run the same investigation from the command line
+## Run the SQLite demo from the command line
 
 The console and browser have separate local stores. Start with a clean console store for this sequence.
 
@@ -163,9 +161,9 @@ JOIN Evidence AS e
 ORDER BY i.id, e.agent;
 ```
 
-## Optional SQL Server 2025 exercise
+## Reproduce the demo’s two-dimensional scores
 
-Run [Vector.sql](Vector.sql) separately in a SQL Server 2025 test database. It uses a table variable and no permanent objects. Expect plan at 1.00 and blocking near 0.80. Compare the ordering to Today’s decision. The local app uses C# to perform this calculation and stores evidence in SQLite.
+Run [Vector.sql](Vector.sql) separately in a SQL Server 2025 test database. It uses a table variable and no permanent objects. Expect plan at 1.00 and blocking near 0.80. Compare the ordering to Today’s decision. The portable SQLite demo calculates these scores in C#. The [SQL Server 2025 lab](https://github.com/mfuller333/SaturdayExportII/blob/main/sql/agents/README.md) uses real embeddings for retrieval.
 
 ## Why should one second matter?
 
@@ -179,7 +177,7 @@ With a named blocker and 299 seconds of waiting, a 60-second policy suggests che
 
 ## Fit the ranking model and try CUDA
 
-The [supervised exercise](cuda/TRAINING.md) fits one weight to six synthetic, reviewed comparisons and tests it on four later examples. The [optional C++/CUDA extension](cuda/README.md) batches cosine calculations and checks the answers against C#. Both are separate source exercises. The Windows web app needs neither CUDA nor an NVIDIA driver.
+The [supervised exercise](cuda/TRAINING.md) fits one weight to six synthetic, reviewed comparisons and tests it on four later examples. The [optional C++/CUDA extension](cuda/README.md) batches cosine calculations and checks the answers against C#. Both are separate source exercises. The portable demo needs neither CUDA nor an NVIDIA driver.
 
 ```console
 dotnet run --project cuda -c Release -- --test --fit --count 100000
@@ -204,7 +202,7 @@ See [Contributing](CONTRIBUTING.md), [agent instructions](AGENTS.md), [review ro
 | No button to approve Saturday | The browser may already have a reviewed check. Inspect the memory row and the local store. |
 | The console and browser rank different lessons | Each has its own database. Review Saturday in the interface you are using. |
 | The page will not open | Start the project from its root. Use the exact loopback URL above and check for another process on port 8765. |
-| SQL Server rejects the vector type | The optional script targets SQL Server 2025. The C# investigation runs independently. |
+| SQL Server rejects the vector type | The full lab requires SQL Server 2025. Only the demo runs independently. |
 
 ## Report an issue
 

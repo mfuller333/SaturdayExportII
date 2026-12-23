@@ -1,16 +1,20 @@
 # Give the investigators a read-only memory
 
+In the [SQL Server 2025 lab](https://github.com/mfuller333/SaturdayExportII/blob/main/sql/agents/README.md), run the MCP tool with a scenario such as `today`. Local Qwen3 embeddings and SQL Server rank the approved lessons. [Download the source ZIP](https://github.com/mfuller333/SaturdayExportII/archive/refs/heads/main.zip).
+
+## Portable SQLite demo
+
 The five [bounded investigators](../Agents.cs) share a snapshot of approved lessons and call [the same search function](../MemoryMcp.cs) in process. An external MCP client can use that function over standard input and output. The web app never connects to a remote MCP service.
 
 ## Watch one approval change the answer
 
-Build the [main app](../README.md#run-it-locally). From the repository root, use a fresh console store. The browser and console deliberately have separate stores.
+Build the [portable demo](../README.md#portable-sqlite-demo). From the repository root, use a fresh console store. The browser and console deliberately have separate stores.
 
 ```console
 dotnet bin/Release/net10.0/SaturdayExportII.dll saturday
 ```
 
-Configure your local MCP client to launch the command below from that same directory. A published Windows package can use `SaturdayExportII.exe mcp` instead. Keep the working directory fixed. This server negotiates MCP version 2025-06-18 and reads `console.sqlite` only. Avoid `dotnet run` in a client configuration because build messages can interfere with the protocol.
+Configure your local MCP client to launch the command below from that same directory. Keep the working directory fixed. This server negotiates MCP version 2025-06-18 and reads `console.sqlite` only. Avoid `dotnet run` in a client configuration because build messages can interfere with the protocol.
 
 ```console
 dotnet bin/Release/net10.0/SaturdayExportII.dll mcp
@@ -52,3 +56,4 @@ Start the server and send each JSON object on its own line. Wait for the initial
 Read `result.structuredContent.matches` for the lesson name, revision, similarity and advice. The server returns one to five candidates when available. It rejects zero vectors, unknown tools and extra arguments. No SQL string, database path or approval method is accepted. Without a console database the tool reports a missing store and creates nothing. Stop with Ctrl+C or close standard input.
 
 [Protocol tests](../MemoryMcpChecks.cs) exercise framing, initialization, malformed requests, missing stores, visibility before and after approval, and read-only behavior. Keep all cases synthetic. This small local server has no network endpoint and no multi-user authentication.
+

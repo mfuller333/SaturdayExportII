@@ -2,6 +2,8 @@
 
 Ask the assistant why the export is late. Approve the plan check that worked on Saturday. Now give it Today’s blocking chain. Would you still update statistics?
 
+[Download the source ZIP](https://github.com/mfuller333/SaturdayExportII/archive/refs/heads/main.zip) for local setup, or run the workflow in your own GitHub copy.
+
 ### Use a GitHub VM for one investigation
 
 Run the [SQL Server 2025 lab workflow](../../.github/workflows/sql-lab.yml) in a copy you control. On the default branch, open **Actions → SQL Server 2025 lab → Run workflow**. GitHub requires write access and Actions enabled. Review the workflow before running it. It accepts [Microsoft’s container license](https://aka.ms/useterms) for a disposable Developer instance and downloads the [Qwen3 embedding model](https://ollama.com/library/qwen3-embedding:0.6b) into local Ollama on the runner.

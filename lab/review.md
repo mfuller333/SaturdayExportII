@@ -13,9 +13,10 @@ The new plan made **15 times** the usual number of reads. The load ran after sta
 | Before review | Blocking · 0.80 | Ask a DBA to review the plan |
 | If approved and rerun | Plan · 1.00 | Suggest the test replay |
 
-The [C# store](../Store.cs) links approval to the reviewed run. It saves a suggestion. It never executes a fix or retrains a model.
+The [SQL Server 2025 lab](https://github.com/mfuller333/SaturdayExportII/blob/main/sql/agents/README.md) links approval to the reviewed run. It saves a suggestion. It never executes a fix or retrains a model.
 
 **Your call**
 
 - [Approve the diagnostic check in this simulation and open Today →](today.md)
 - [Hold approval and reread Saturday’s evidence](README.md)
+

@@ -13,11 +13,15 @@ Use GitHub's private vulnerability reporting option if available. Otherwise cont
 - Review dependency updates and both lock files together. Inspect each pinned action before changing its commit.
 - Require a human review for changes to approval, storage or workflows. Reviewers should verify that rejected requests leave no incident behind.
 - Only the issue router may write labels. It never checks out a branch or runs issue text. The build job has read-only repository access. Windows packages are produced on main and expire after 14 days.
-- Never add deployment credentials to this lab. The optional SQL exercise uses an isolated SQL Server 2025 test session.
+- Never add deployment credentials to this lab. The full SQL lab uses an isolated SQL Server 2025 test session.
 
 ## Agent and memory boundaries
 
-Each agent can make at most six permitted read-only calls on the same synthetic snapshot. The [MCP tool](docs/MEMORY.md) uses local standard input and output with a fixed, read-only SQLite connection. Any local client you configure can see approved suggestions. Only connect clients you trust. A tool call cannot approve a lesson, issue SQL or request a different file. Keep local database files under the control of one trusted account.
+Each agent can make at most six permitted read-only calls on the same synthetic snapshot. The portable demo’s [MCP tool](docs/MEMORY.md) uses local standard input and output with a fixed, read-only SQLite connection. Any local client you configure can see approved suggestions. Only connect clients you trust. A tool call cannot approve a lesson, issue SQL or request a different file. Keep local database files under the control of one trusted account.
 
 The optional [CUDA exercise](cuda/README.md) runs native code only with explicit GPU selection. Compile it from a reviewed checkout. The app loads the matching native module from the application directory. Never place an untrusted binary beside it.
-\n## SQL Server 2025 investigations\n\nUse the [dedicated lab](sql/agents/README.md) only on an isolated test instance. It persists synthetic evidence and review history. Fixed synthetic descriptions go to the local Ollama embedding service. Keep database access private and separate from production. The GitHub workflow accepts the Developer license for a disposable instance, generates temporary credentials and publishes no database or model artifacts.\n
+
+## SQL Server 2025 investigations
+
+Use the [dedicated lab](https://github.com/mfuller333/SaturdayExportII/blob/main/sql/agents/README.md) only on an isolated test instance. It persists synthetic evidence and review history. Fixed synthetic descriptions go to the local Ollama embedding service. Keep database access private and separate from production. The GitHub workflow accepts the Developer license for a disposable instance, generates temporary credentials and publishes no database or model artifacts.
+
