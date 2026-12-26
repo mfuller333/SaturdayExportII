@@ -2,7 +2,7 @@
 
 Ask the assistant why the export is late. Approve the plan check that worked on Saturday. Now give it Today’s blocking chain. Would you still update statistics?
 
-[Download the source ZIP](https://github.com/mfuller333/SaturdayExportII/archive/refs/heads/main.zip) for local setup, or run the workflow in your own GitHub copy.
+[Download the source ZIP](https://github.com/mfuller333/SaturdayExportII/archive/HEAD.zip) for local setup, or run the workflow in your own GitHub copy.
 
 ### Use a GitHub VM for one investigation
 
