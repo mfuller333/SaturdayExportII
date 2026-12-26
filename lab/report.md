@@ -10,7 +10,7 @@ Session 142 blocked the export. Check the lock owner and the age of its transact
 
 The diagram shows the direct blocker. In the [adaptive C# investigation](../Agents.cs), the Locks agent follows one more lead. Session 142 was waiting for 208. Both links describe the same 18 minutes. Inspect the head of the chain before considering any change.
 
-Investigate the chain in the [SQL Server 2025 lab](https://github.com/mfuller333/SaturdayExportII/blob/main/sql/agents/README.md). For separate exercises, try the [demo MCP memory tool](../docs/MEMORY.md), [fit a ranking weight](../cuda/TRAINING.md) or [compare C# with CUDA](../cuda/README.md).
+Investigate the chain in the [SQL Server 2025 lab](https://github.com/mfuller333/SaturdayExportII/blob/HEAD/sql/agents/README.md). For separate exercises, try the [demo MCP memory tool](../docs/MEMORY.md), [fit a ranking weight](../cuda/TRAINING.md) or [compare C# with CUDA](../cuda/README.md).
 
 ## Try to break the recommendation
 
@@ -30,5 +30,5 @@ The export was blocked and reads jumped to 18 million after a plan change. Stati
 
 </details>
 
-[Replay from Saturday](README.md) · [SQL Server 2025 lab](https://github.com/mfuller333/SaturdayExportII/blob/main/sql/agents/README.md) · [Download the source ZIP](https://github.com/mfuller333/SaturdayExportII/archive/refs/heads/main.zip) · [Inspect the tests](../sql/agents/IntegrationChecks.cs)
+[Replay from Saturday](README.md) · [SQL Server 2025 lab](https://github.com/mfuller333/SaturdayExportII/blob/HEAD/sql/agents/README.md) · [Download the source ZIP](https://github.com/mfuller333/SaturdayExportII/archive/HEAD.zip) · [Inspect the tests](../sql/agents/IntegrationChecks.cs)
 

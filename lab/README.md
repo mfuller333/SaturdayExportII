@@ -23,5 +23,5 @@ The export finished successfully. Your coffee got cold waiting for it. You have 
 
 ---
 
-This guided case uses synthetic evidence. Choose links to play in GitHub. Your choices stay in the walkthrough. Run the [SQL Server 2025 lab](https://github.com/mfuller333/SaturdayExportII/blob/main/sql/agents/README.md) to start five C# agents and save reviewed checks. [Download the source ZIP](https://github.com/mfuller333/SaturdayExportII/archive/refs/heads/main.zip).
+This guided case uses synthetic evidence. Choose links to play in GitHub. Your choices stay in the walkthrough. Run the [SQL Server 2025 lab](https://github.com/mfuller333/SaturdayExportII/blob/HEAD/sql/agents/README.md) to start five C# agents and save reviewed checks. [Download the source ZIP](https://github.com/mfuller333/SaturdayExportII/archive/HEAD.zip).
 
