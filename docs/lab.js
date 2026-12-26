@@ -213,7 +213,7 @@
     init().catch(() => {
         el("status").textContent = "The recorded cases didn’t load. Reload or ";
         const fallback = node("a", "follow the text walkthrough");
-        fallback.href = "https://github.com/mfuller333/SaturdayExportII/blob/main/lab/README.md";
+        fallback.href = "https://github.com/mfuller333/SaturdayExportII/blob/HEAD/lab/README.md";
         el("status").append(fallback);
     });
 })();

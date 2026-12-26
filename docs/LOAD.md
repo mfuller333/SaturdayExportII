@@ -1,6 +1,6 @@
 # I found the blocker in my own assistant
 
-This benchmark measures the portable SQLite demo. For the full investigation, use the [SQL Server 2025 lab](https://github.com/mfuller333/SaturdayExportII/blob/main/sql/agents/README.md).
+This benchmark measures the portable SQLite demo. For the full investigation, use the [SQL Server 2025 lab](https://github.com/mfuller333/SaturdayExportII/blob/HEAD/sql/agents/README.md).
 
 Five investigations overlapped inside each case. Twenty clients still waited in line. The first version of [Store.cs](../Store.cs) opened a SQLite write transaction before the workers started and held it through 100 ms of simulated I/O. Waiting for that writer happened **before** the two-second investigation clock started.
 

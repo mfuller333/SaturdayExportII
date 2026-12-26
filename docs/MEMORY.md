@@ -1,6 +1,6 @@
 # Give the investigators a read-only memory
 
-In the [SQL Server 2025 lab](https://github.com/mfuller333/SaturdayExportII/blob/main/sql/agents/README.md), run the MCP tool with a scenario such as `today`. Local Qwen3 embeddings and SQL Server rank the approved lessons. [Download the source ZIP](https://github.com/mfuller333/SaturdayExportII/archive/refs/heads/main.zip).
+In the [SQL Server 2025 lab](https://github.com/mfuller333/SaturdayExportII/blob/HEAD/sql/agents/README.md), run the MCP tool with a scenario such as `today`. Local Qwen3 embeddings and SQL Server rank the approved lessons. [Download the source ZIP](https://github.com/mfuller333/SaturdayExportII/archive/HEAD.zip).
 
 ## Portable SQLite demo
 
