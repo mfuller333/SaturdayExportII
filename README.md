@@ -1,6 +1,6 @@
 # Saturday Export II · Five agents, one assistant
 
-**[Play the Part II simulator →](https://mfuller333.github.io/SaturdayExportII/)** · [Read Part II](https://sqlinsider.com/2026/12/22/beyond-bedrock-building-an-ai-assistant-that-learns/) · [Download the source ZIP](https://github.com/mfuller333/SaturdayExportII/archive/refs/heads/main.zip) · [SQLite demo](#portable-sqlite-demo) · [Memory](docs/MEMORY.md) · [Token budget](#budget-the-explanation) · [Full SQL lab](https://github.com/mfuller333/SaturdayExportII/blob/main/sql/agents/README.md) · [Training](cuda/TRAINING.md) · [CUDA](cuda/README.md) · [Build checks](https://github.com/mfuller333/SaturdayExportII/actions)
+**[Play the Part II simulator →](https://mfuller333.github.io/SaturdayExportII/)** · [Read Part II](https://sqlinsider.com/2026/12/22/beyond-bedrock-building-an-ai-assistant-that-learns/) · [Download the source ZIP](https://github.com/mfuller333/SaturdayExportII/archive/HEAD.zip) · [SQLite demo](#portable-sqlite-demo) · [Memory](docs/MEMORY.md) · [Token budget](#budget-the-explanation) · [Full SQL lab](https://github.com/mfuller333/SaturdayExportII/blob/HEAD/sql/agents/README.md) · [Training](cuda/TRAINING.md) · [CUDA](cuda/README.md) · [Build checks](https://github.com/mfuller333/SaturdayExportII/actions)
 
 [![Try the lab with five detective cats investigating a delayed export](wwwroot/agents-daylight.gif)](https://mfuller333.github.io/SaturdayExportII/)
 
@@ -19,10 +19,10 @@ In [Part I](https://github.com/mfuller333/SaturdayExport), one assistant learned
 | What you want | How to run it | What survives |
 |---|---|---|
 | Play the case | [Browser simulator](https://mfuller333.github.io/SaturdayExportII/) | Recorded examples only |
-| Test SQL on a GitHub VM | [Run the 15-minute maximum workflow](https://github.com/mfuller333/SaturdayExportII/blob/main/sql/agents/README.md#use-a-github-vm-for-one-investigation) | Test logs. The temporary database is removed |
-| Keep your history | [Full SQL lab](https://github.com/mfuller333/SaturdayExportII/blob/main/sql/agents/README.md#keep-the-evidence-on-your-own-computer) · [SQL Server 2025 Developer download](https://www.microsoft.com/en-us/sql-server/sql-server-downloads) | Evidence, reports and reviewed lessons in SQL Server |
+| Test SQL on a GitHub VM | [Run the 15-minute maximum workflow](https://github.com/mfuller333/SaturdayExportII/blob/HEAD/sql/agents/README.md#use-a-github-vm-for-one-investigation) | Test logs. The temporary database is removed |
+| Keep your history | [Full SQL lab](https://github.com/mfuller333/SaturdayExportII/blob/HEAD/sql/agents/README.md#keep-the-evidence-on-your-own-computer) · [SQL Server 2025 Developer download](https://www.microsoft.com/en-us/sql-server/sql-server-downloads) | Evidence, reports and reviewed lessons in SQL Server |
 
-The full lab runs five C# agents with local Ollama `qwen3-embedding:0.6b` and SQL Server 2025 native 1,024-dimensional vectors. Use the current source and the [SQL setup guide](https://github.com/mfuller333/SaturdayExportII/blob/main/sql/agents/README.md). SQLite is confined to the portable demo. Its files do not feed the SQL database.
+The full lab runs five C# agents with local Ollama `qwen3-embedding:0.6b` and SQL Server 2025 native 1,024-dimensional vectors. Use the current source and the [SQL setup guide](https://github.com/mfuller333/SaturdayExportII/blob/HEAD/sql/agents/README.md). SQLite is confined to the portable demo. Its files do not feed the SQL database.
 
 ## Play in your browser
 
@@ -36,7 +36,7 @@ The browser replays nine synthetic cases from the C# engine. The six segments on
 
 ## Run it locally
 
-[Download the source ZIP](https://github.com/mfuller333/SaturdayExportII/archive/refs/heads/main.zip), extract it and follow the [SQL Server 2025 lab](https://github.com/mfuller333/SaturdayExportII/blob/main/sql/agents/README.md) instructions. Use the project in `sql/agents` to run five workers and save your reviewed checks.
+[Download the source ZIP](https://github.com/mfuller333/SaturdayExportII/archive/HEAD.zip), extract it and follow the [SQL Server 2025 lab](https://github.com/mfuller333/SaturdayExportII/blob/HEAD/sql/agents/README.md) instructions. Use the project in `sql/agents` to run five workers and save your reviewed checks.
 
 ## Portable SQLite demo
 
@@ -163,7 +163,7 @@ ORDER BY i.id, e.agent;
 
 ## Reproduce the demo’s two-dimensional scores
 
-Run [Vector.sql](Vector.sql) separately in a SQL Server 2025 test database. It uses a table variable and no permanent objects. Expect plan at 1.00 and blocking near 0.80. Compare the ordering to Today’s decision. The portable SQLite demo calculates these scores in C#. The [SQL Server 2025 lab](https://github.com/mfuller333/SaturdayExportII/blob/main/sql/agents/README.md) uses real embeddings for retrieval.
+Run [Vector.sql](Vector.sql) separately in a SQL Server 2025 test database. It uses a table variable and no permanent objects. Expect plan at 1.00 and blocking near 0.80. Compare the ordering to Today’s decision. The portable SQLite demo calculates these scores in C#. The [SQL Server 2025 lab](https://github.com/mfuller333/SaturdayExportII/blob/HEAD/sql/agents/README.md) uses real embeddings for retrieval.
 
 ## Why should one second matter?
 

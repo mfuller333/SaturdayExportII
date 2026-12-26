@@ -23,5 +23,5 @@ The optional [CUDA exercise](cuda/README.md) runs native code only with explicit
 
 ## SQL Server 2025 investigations
 
-Use the [dedicated lab](https://github.com/mfuller333/SaturdayExportII/blob/main/sql/agents/README.md) only on an isolated test instance. It persists synthetic evidence and review history. Fixed synthetic descriptions go to the local Ollama embedding service. Keep database access private and separate from production. The GitHub workflow accepts the Developer license for a disposable instance, generates temporary credentials and publishes no database or model artifacts.
+Use the [dedicated lab](https://github.com/mfuller333/SaturdayExportII/blob/HEAD/sql/agents/README.md) only on an isolated test instance. It persists synthetic evidence and review history. Fixed synthetic descriptions go to the local Ollama embedding service. Keep database access private and separate from production. The GitHub workflow accepts the Developer license for a disposable instance, generates temporary credentials and publishes no database or model artifacts.
 
